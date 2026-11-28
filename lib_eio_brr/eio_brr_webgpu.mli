@@ -50,10 +50,6 @@ module Gpu : sig
       ?descriptor:Gpu.Device.Descriptor.t -> Gpu.Adapter.t -> Gpu.Device.t
     (** [request_device a]
         {{:https://developer.mozilla.org/en-US/docs/Web/API/GPUAdapter/requestDevice}requests} the device of [a]. *)
-
-    val request_adapter_info :
-      Gpu.Adapter.t -> unmask_hints:Jstr.t list -> Gpu.Adapter.Info.t
-    (** [request_adapter_info a ~unmask_hints] {{:https://developer.mozilla.org/en-US/docs/Web/API/GPUAdapter/requestAdapterInfo}requests} the adapter info of [a]. *)
   end
 
   val request_adapter : ?opts:Gpu.opts -> Gpu.t -> Gpu.Adapter.t option

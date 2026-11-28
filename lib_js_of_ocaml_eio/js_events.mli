@@ -1227,7 +1227,7 @@ val onload : unit -> Dom_html.event Js.t
 
 val domContentLoaded : unit -> unit
 val onunload : unit -> Dom_html.event Js.t
-val onbeforeunload : unit -> Dom_html.event Js.t
+val onbeforeunload : unit -> Dom_html.beforeUnloadEvent Js.t
 val onresize : unit -> Dom_html.event Js.t
 val onorientationchange : unit -> Dom_html.event Js.t
 val onpopstate : unit -> Dom_html.popStateEvent Js.t
