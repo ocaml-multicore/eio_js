@@ -38,5 +38,6 @@ all: x,y
 A started
 B started
 C started
-results: A:from B, B, C:from B
+D started
+results: A:from B, B, C:from B, D rejected: not a JS Error: Failure("D failed")
 done

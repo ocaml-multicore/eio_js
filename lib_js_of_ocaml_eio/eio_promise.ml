@@ -34,3 +34,9 @@ let make ~sw f =
           | exception exn -> reject (error_of_exn exn))
   | exception (Eio.Cancel.Cancelled _ as exn) -> reject (error_of_exn exn));
   p
+
+let run f =
+  let p, resolve, reject = Promise.with_resolvers () in
+  Eio_js_backend.start (fun () ->
+      match f () with v -> resolve v | exception exn -> reject (error_of_exn exn));
+  p

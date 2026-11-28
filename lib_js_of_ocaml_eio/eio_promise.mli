@@ -24,3 +24,11 @@ val make : sw:Eio.Switch.t -> (unit -> 'a) -> 'a Promise.t
     [Js.Js_error.Exn e], and [Promise.error_of_exn exn] for any other
     exception [exn]. If [sw] is already cancelled, the function is not
     run and the promise is rejected with the cancellation exception. *)
+
+val run : (unit -> 'a) -> 'a Promise.t
+(** [run fn] runs [fn] in a new Eio context ({!Eio_js.start}) and returns
+    a promise of its result, rejected as with {!make} if it raises. This
+    is how JavaScript callbacks that must return a promise (e.g. request
+    handlers) run Eio code: [fn] can use a [Switch.run] of its own. Unlike
+    [Eio_js.start], an exception raised by [fn] does not go to the
+    uncaught exception handler. *)
