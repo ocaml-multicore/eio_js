@@ -149,11 +149,9 @@ let concurrent_starts () =
   print "* concurrent starts";
   let shared, set_shared = Eio.Promise.create () in
   let handle name f =
-    let result = ref None in
-    Eio_js.start (fun () ->
-        Switch.run @@ fun sw -> result := Some (Eio_promise.make ~sw f));
+    let p = Eio_promise.run f in
     print "%s started" name;
-    Option.get !result
+    p
   in
   let a =
     handle "A" (fun () ->
@@ -167,13 +165,23 @@ let concurrent_starts () =
         "B")
   in
   let c = handle "C" (fun () -> "C:" ^ Eio.Promise.await shared) in
+  let d =
+    Promise.then_
+      ~on_error:(fun e -> Promise.resolve ("D rejected: " ^ describe_error e))
+      (fun _ -> Promise.resolve "D resolved?")
+      (handle "D" (fun () ->
+           Switch.run @@ fun sw ->
+           Fiber.fork ~sw (fun () -> Eio_js.sleep 0.02);
+           Eio.Promise.await shared |> ignore;
+           failwith "D failed"))
+  in
   ignore
     (Promise.then_
        (fun l ->
          print "results: %s" (String.concat ", " l);
          print "done";
          Promise.resolve ())
-       (Promise.all [ a; b; c ])
+       (Promise.all [ a; b; c; d ])
       : unit Promise.t)
 
 let () =
