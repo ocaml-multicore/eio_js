@@ -1,0 +1,26 @@
+(** Conversions between JavaScript promises ({!Js_of_ocaml.Promise})
+    and Eio fibers. *)
+
+open Js_of_ocaml
+
+exception Rejected of Promise.error
+(** Raised by {!await} when the promise is rejected. The rejection
+    reason is wrapped unchanged, even when it is an OCaml exception
+    (e.g. produced by {!make}); use {!Js_of_ocaml.Promise.error_to_any}
+    to inspect it. *)
+
+val await : ?abort:(unit -> unit) -> 'a Promise.t -> 'a
+(** [await ?abort p] waits for the promise [p] to be settled and
+    returns its value. Exception {!Rejected} is raised if [p] is
+    rejected. The optional [abort] function is called when the fiber
+    is cancelled. *)
+
+val make : sw:Eio.Switch.t -> (unit -> 'a) -> 'a Promise.t
+(** [make ~sw fn] runs [fn] in a new fiber (attached to [sw]) and
+    returns a promise which is resolved with the return value of the
+    function. If the function raises an exception, the promise is
+    rejected and [sw] is not failed. The rejection reason is [e] for
+    exception [Rejected e], the JavaScript error [e] for exception
+    [Js.Js_error.Exn e], and [Promise.error_of_exn exn] for any other
+    exception [exn]. If [sw] is already cancelled, the function is not
+    run and the promise is rejected with the cancellation exception. *)

@@ -1,0 +1,72 @@
+; The test is compiled to JavaScript and to Wasm with several
+; implementations of effect handlers, and run with node.
+; [--effects=jspi] (the default of wasm_of_ocaml) is not supported:
+; JSPI cannot resume a fiber from a JavaScript callback.
+; The programs are compiled and run within the [runtest] rules, so
+; that a plain [dune build] does not require node. This also avoids
+; declaring the directory of assets produced by wasm_of_ocaml.
+
+(executable
+ (name test_promise)
+ (modes byte)
+ (libraries js_of_ocaml-eio)
+ (preprocess
+  (pps js_of_ocaml-ppx)))
+
+(rule
+ (alias runtest)
+ (package js_of_ocaml-eio)
+ (deps test_promise.bc)
+ (action
+  (progn
+   (run js_of_ocaml --effects=cps test_promise.bc -o js_cps.js)
+   (with-stdout-to
+    js_cps.out
+    (run node js_cps.js))
+   (diff test_promise.expected js_cps.out))))
+
+(rule
+ (alias runtest)
+ (package js_of_ocaml-eio)
+ (deps test_promise.bc)
+ (action
+  (progn
+   (run
+    js_of_ocaml
+    --effects=double-translation
+    test_promise.bc
+    -o
+    js_double_translation.js)
+   (with-stdout-to
+    js_double_translation.out
+    (run node js_double_translation.js))
+   (diff test_promise.expected js_double_translation.out))))
+
+(rule
+ (alias runtest)
+ (package js_of_ocaml-eio)
+ (deps test_promise.bc)
+ (action
+  (progn
+   (run wasm_of_ocaml --effects=cps test_promise.bc -o wasm_cps.js)
+   (with-stdout-to
+    wasm_cps.out
+    (run node wasm_cps.js))
+   (diff test_promise.expected wasm_cps.out))))
+
+(rule
+ (alias runtest)
+ (package js_of_ocaml-eio)
+ (deps test_promise.bc)
+ (action
+  (progn
+   (run
+    wasm_of_ocaml
+    --effects=double-translation
+    test_promise.bc
+    -o
+    wasm_double_translation.js)
+   (with-stdout-to
+    wasm_double_translation.out
+    (run node wasm_double_translation.js))
+   (diff test_promise.expected wasm_double_translation.out))))

@@ -1,0 +1,190 @@
+open Eio.Std
+open Js_of_ocaml
+open Js_of_ocaml_eio
+
+let print fmt = Printf.printf (fmt ^^ "\n%!")
+
+let describe_error e =
+  let v = Promise.error_to_any e in
+  if Js.instanceof v Js.error_constr then
+    Printf.sprintf "JS Error: %s" (Js.to_string (Js.Unsafe.get v "message"))
+  else Printf.sprintf "not a JS Error: %s" (Printexc.to_string (Obj.magic v))
+
+let js_error msg =
+  Promise.error_of_any
+    (Js.Unsafe.inject (new%js Js.error_constr (Js.string msg)))
+
+let test name f =
+  print "* %s" name;
+  match f () with
+  | () -> ()
+  | exception ex -> print "unexpected exception: %s" (Printexc.to_string ex)
+
+let await_result p =
+  match Eio_promise.await p with
+  | v -> print "resolved: %s" v
+  | exception Eio_promise.Rejected e -> print "rejected: %s" (describe_error e)
+
+let main () =
+  test "await resolved" (fun () -> await_result (Promise.resolve "a"));
+  test "await rejected" (fun () ->
+      await_result (Promise.reject (js_error "boom")));
+  test "await resolved later" (fun () ->
+      let p, resolve, _ = Promise.with_resolvers () in
+      Fiber.both
+        (fun () -> await_result p)
+        (fun () ->
+          Eio_js.sleep 0.01;
+          print "resolving";
+          resolve "b"));
+  test "await nested promise" (fun () ->
+      let p = Promise.resolve (Promise.resolve "c") in
+      await_result (Eio_promise.await p));
+  test "make resolves" (fun () ->
+      Switch.run @@ fun sw ->
+      let p =
+        Eio_promise.make ~sw (fun () ->
+            Eio_js.sleep 0.01;
+            "d")
+      in
+      await_result p);
+  test "make rejects (OCaml exception)" (fun () ->
+      Switch.run @@ fun sw ->
+      let p = Eio_promise.make ~sw (fun () -> failwith "oops") in
+      await_result p;
+      print "switch not failed");
+  test "make rejects (JS exception)" (fun () ->
+      Switch.run @@ fun sw ->
+      let p =
+        Eio_promise.make ~sw (fun () ->
+            Js.Js_error.raise_
+              (Js.Js_error.of_error
+                 (new%js Js.error_constr (Js.string "js oops"))))
+      in
+      await_result p);
+  test "make passes rejections through" (fun () ->
+      Switch.run @@ fun sw ->
+      let e = js_error "inner" in
+      let p =
+        Eio_promise.make ~sw (fun () -> Eio_promise.await (Promise.reject e))
+      in
+      match Eio_promise.await p with
+      | _ -> print "resolved"
+      | exception Eio_promise.Rejected e' ->
+          print "rejected: %s (same object: %b)" (describe_error e')
+            (Js.Unsafe.strict_equals (Promise.error_to_any e)
+               (Promise.error_to_any e')));
+  test "make on cancelled switch" (fun () ->
+      let p = ref None in
+      (try
+         Switch.run @@ fun sw ->
+         Switch.fail sw Exit;
+         p :=
+           Some
+             (Eio_promise.make ~sw (fun () ->
+                  print "should not run";
+                  "e"))
+       with Exit -> print "switch failed with Exit");
+      await_result (Option.get !p));
+  test "make cancelled while running" (fun () ->
+      let p = ref None in
+      (try
+         Switch.run @@ fun sw ->
+         p :=
+           Some
+             (Eio_promise.make ~sw (fun () ->
+                  Eio_js.sleep 10.;
+                  "f"));
+         Eio_js.sleep 0.01;
+         Switch.fail sw Exit
+       with Exit -> print "switch failed with Exit");
+      await_result (Option.get !p));
+  test "cancel await (Fiber.first)" (fun () ->
+      let p, resolve, _ = Promise.with_resolvers () in
+      let r =
+        Fiber.first
+          (fun () -> Eio_promise.await ~abort:(fun () -> print "aborted") p)
+          (fun () ->
+            Eio_js.sleep 0.01;
+            "timeout")
+      in
+      print "first: %s" r;
+      resolve "late";
+      Eio_js.sleep 0.01;
+      print "late resolution ignored");
+  test "cancel await, late rejection" (fun () ->
+      let p, _, reject = Promise.with_resolvers () in
+      let r =
+        Fiber.first
+          (fun () -> Eio_promise.await p)
+          (fun () ->
+            Eio_js.yield ();
+            "timeout")
+      in
+      print "first: %s" r;
+      reject (js_error "late");
+      Eio_js.sleep 0.01;
+      print "late rejection ignored");
+  test "Fiber.both with sleeps" (fun () ->
+      Fiber.both
+        (fun () ->
+          Eio_js.sleep 0.02;
+          print "slow")
+        (fun () ->
+          Eio_js.sleep 0.01;
+          print "fast"));
+  test "Promise.all of made promises" (fun () ->
+      Switch.run @@ fun sw ->
+      let mk d s =
+        Eio_promise.make ~sw (fun () ->
+            Eio_js.sleep d;
+            s)
+      in
+      let l = Eio_promise.await (Promise.all [ mk 0.02 "x"; mk 0.01 "y" ]) in
+      print "all: %s" (String.concat "," l))
+
+(* Several schedulers started from JavaScript callbacks, as a Worker
+   would do for concurrent requests, sharing an Eio promise. *)
+let concurrent_starts () =
+  print "* concurrent starts";
+  let shared, set_shared = Eio.Promise.create () in
+  let handle name f =
+    let result = ref None in
+    Eio_js.start (fun () ->
+        Switch.run @@ fun sw -> result := Some (Eio_promise.make ~sw f));
+    print "%s started" name;
+    Option.get !result
+  in
+  let a =
+    handle "A" (fun () ->
+        Eio_js.sleep 0.03;
+        "A:" ^ Eio.Promise.await shared)
+  in
+  let b =
+    handle "B" (fun () ->
+        Eio_js.sleep 0.01;
+        Eio.Promise.resolve set_shared "from B";
+        "B")
+  in
+  let c = handle "C" (fun () -> "C:" ^ Eio.Promise.await shared) in
+  ignore
+    (Promise.then_
+       (fun l ->
+         print "results: %s" (String.concat ", " l);
+         print "done";
+         Promise.resolve ())
+       (Promise.all [ a; b; c ])
+      : unit Promise.t)
+
+let () =
+  let p, resolve, _ = Promise.with_resolvers () in
+  Eio_js.start (fun () ->
+      main ();
+      resolve ());
+  ignore
+    (Promise.then_
+       (fun () ->
+         concurrent_starts ();
+         Promise.resolve ())
+       p
+      : unit Promise.t)
