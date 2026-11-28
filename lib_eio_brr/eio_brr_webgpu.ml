@@ -30,9 +30,6 @@ module Gpu = struct
   module Adapter = struct
     let request_device ?descriptor a =
       Eio_fut.await_exn (Gpu.Adapter.request_device ?descriptor a)
-
-    let request_adapter_info a ~unmask_hints =
-      Eio_fut.await_exn (Gpu.Adapter.request_adapter_info a ~unmask_hints)
   end
 
   let request_adapter ?opts gpu =
