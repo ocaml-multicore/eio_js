@@ -34,6 +34,11 @@ fast
 slow
 * Promise.all of made promises
 all: x,y
+* cross-group wakeup
+B resolved
+B after yield
+A woke: from B
+cross-group results: A, B
 * concurrent starts
 A started
 B started

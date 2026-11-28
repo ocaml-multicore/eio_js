@@ -37,6 +37,6 @@ let make ~sw f =
 
 let run f =
   let p, resolve, reject = Promise.with_resolvers () in
-  Eio_js_backend.start (fun () ->
+  Eio_js.start (fun () ->
       match f () with v -> resolve v | exception exn -> reject (error_of_exn exn));
   p

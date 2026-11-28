@@ -1,3 +1,11 @@
+(* A group of fibers woken from another group resumes from the callback of
+   a future created in its own context (see [Eio_js_backend.set_wakeup]). *)
+let () =
+  Eio_js_backend.set_wakeup (fun resume ->
+      let fut, set = Fut.create () in
+      Fut.await fut resume;
+      fun () -> set ())
+
 let start = Eio_js_backend.start
 
 module Blob = struct

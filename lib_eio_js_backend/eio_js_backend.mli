@@ -29,6 +29,21 @@ val await :
     [exn] when [reject exn] is called. If the fiber is cancelled,
     function [cancel] is called. *)
 
+val set_wakeup : ((unit -> unit) -> unit -> unit) -> unit
+(** [set_wakeup make] lets fibers be resumed in their own JavaScript
+    execution context. Each call to {!start} makes a group of fibers (the
+    fibers it forks belong to it). When a fiber is woken by a fiber of
+    another group (e.g. through an [Eio.Promise]), its group is not run
+    right away: when the group became idle, the scheduler called
+    [make resume], in the group's context, and it calls the function this
+    returned, which must call [resume] later, in that context (e.g. from
+    a callback of a JavaScript promise created by [make]).
+
+    This matters where I/O is tied to the context that performs it, such
+    as requests in Cloudflare Workers. Without a hook, such a group is run
+    in the same turn, after the current one. [Eio_js] and [Eio_brr] set
+    one. *)
+
 val set_uncaught_exception_handler :
   (exn -> Printexc.raw_backtrace -> unit) -> unit
 (** [start fn] registers [fn] as the handler for uncaught exceptions. *)
