@@ -1,0 +1,42 @@
+* await resolved
+resolved: a
+* await rejected
+rejected: JS Error: boom
+* await resolved later
+resolving
+resolved: b
+* await nested promise
+resolved: c
+* make resolves
+resolved: d
+* make rejects (OCaml exception)
+rejected: not a JS Error: Failure("oops")
+switch not failed
+* make rejects (JS exception)
+rejected: JS Error: js oops
+* make passes rejections through
+rejected: JS Error: inner (same object: true)
+* make on cancelled switch
+switch failed with Exit
+rejected: not a JS Error: Cancelled: Stdlib.Exit
+* make cancelled while running
+switch failed with Exit
+rejected: not a JS Error: Cancelled: Stdlib.Exit
+* cancel await (Fiber.first)
+aborted
+first: timeout
+late resolution ignored
+* cancel await, late rejection
+first: timeout
+late rejection ignored
+* Fiber.both with sleeps
+fast
+slow
+* Promise.all of made promises
+all: x,y
+* concurrent starts
+A started
+B started
+C started
+results: A:from B, B, C:from B
+done

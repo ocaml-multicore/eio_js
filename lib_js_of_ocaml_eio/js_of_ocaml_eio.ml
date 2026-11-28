@@ -10,3 +10,4 @@ end
 
 module Eio_js = Eio_js
 module Eio_js_events = Js_events
+module Eio_promise = Eio_promise
