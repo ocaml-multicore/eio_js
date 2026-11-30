@@ -1,5 +1,5 @@
 (lang dune 3.9)
-(name eio)
+(name eio_js)
 (generate_opam_files true)
 (source (github ocaml-multicore/eio_js))
 (license ISC)

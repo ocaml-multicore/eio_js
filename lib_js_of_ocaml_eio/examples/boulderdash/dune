@@ -2,7 +2,8 @@
  (names boulderdash)
  (libraries js_of_ocaml-eio)
  (modes js)
- (js_of_ocaml (flags --enable=effects))
+ (js_of_ocaml
+  (flags --effects=cps))
  (preprocess
   (pps js_of_ocaml-ppx)))
 

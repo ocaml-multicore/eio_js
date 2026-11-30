@@ -2,7 +2,7 @@
  (name index)
  (modes js)
  (js_of_ocaml
-  (flags --enable=effects))
+  (flags --effects=cps))
  (libraries eio_brr))
 
 (rule
