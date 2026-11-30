@@ -190,9 +190,11 @@ end = struct
       else decr outstanding
     end
 
+  let doorbells_waiting g =
+    !outstanding > (if g.rung then 1 else 0) && !rings > g.seen
+
   let others_waiting g =
-    (not (Queue.is_empty pending))
-    || (!outstanding > (if g.rung then 1 else 0) && !rings > g.seen)
+    (not (Queue.is_empty pending)) || doorbells_waiting g
 
   let rec enter g ~own =
     current := Some g;
@@ -240,13 +242,10 @@ end = struct
 
   (* Let the waiting groups run, and run [g] again after them. *)
   and give_way g =
-    if not (Queue.is_empty pending) then begin
-      queue g ~own:!own_turn;
-      switch ()
-    end
-    else begin
-      (* The waiting groups wait for the end of the JavaScript turn:
-         resume [g] in a later turn, through its doorbell. *)
+    if doorbells_waiting g then begin
+      (* Some waiting groups wait for the end of the JavaScript turn:
+         resume [g] in a later turn, through its doorbell, so that this
+         turn can end even while [pending] is not empty. *)
       if g.rung then
         (* Its doorbell, rung earlier, may fire before those of the
            waiting groups: [g] will give way again then. *)
@@ -261,9 +260,18 @@ end = struct
         Option.iter (fun d -> ring g d ~fallback:ignore) doorbell;
         g.seen <- !rings;
         (* If [g]'s doorbell could not be rung (or was answered right
-           away), [g] keeps running. *)
-        if g.rung then switch () else next ()
+           away), give way within [pending] if needed, or keep running. *)
+        if g.rung then switch ()
+        else if not (Queue.is_empty pending) then begin
+          queue g ~own:!own_turn;
+          switch ()
+        end
+        else next ()
       end
+    end
+    else begin
+      queue g ~own:!own_turn;
+      switch ()
     end
 
   and make_doorbell g =

@@ -176,20 +176,49 @@ val flag : bool ref = {contents = false}
 - : unit = ()
 ```
 
+Two groups yielding in the same turn also give way to a group waiting
+on its doorbell instead of bouncing between each other in [pending]:
+
+```ocaml
+# let p, r = Promise.create ();;
+val p : '_weak7 Promise.t = <abstr>
+val r : '_weak7 Promise.u = <abstr>
+# let flag = ref false;;
+val flag : bool ref = {contents = false}
+# start (fun () -> Promise.await p; traceln "B runs"; flag := true);;
+- : unit = ()
+# start (fun () ->
+    Promise.resolve r ();
+    start (fun () ->
+        while not !flag do Fiber.yield () done;
+        traceln "C done");
+    while not !flag do Fiber.yield () done;
+    traceln "A done");;
++(ring)
++(ring)
++(ring)
+- : unit = ()
+# event_loop ();;
++B runs
++A done
++C done
+- : unit = ()
+```
+
 A group run from a callback while its doorbell was rung gives way
 again when its doorbell fires:
 
 ```ocaml
 # let pa, ra = Promise.create ();;
-val pa : '_weak7 Promise.t = <abstr>
-val ra : '_weak7 Promise.u = <abstr>
+val pa : '_weak8 Promise.t = <abstr>
+val ra : '_weak8 Promise.u = <abstr>
 # let pb, rb = Promise.create ();;
-val pb : '_weak8 Promise.t = <abstr>
-val rb : '_weak8 Promise.u = <abstr>
+val pb : '_weak9 Promise.t = <abstr>
+val rb : '_weak9 Promise.u = <abstr>
 # let flag = ref false;;
 val flag : bool ref = {contents = false}
 # let callback = ref ignore;;
-val callback : ('_weak9 -> unit) ref = {contents = <fun>}
+val callback : ('_weak10 -> unit) ref = {contents = <fun>}
 # start (fun () -> Promise.await pb; traceln "B runs"; flag := true);;
 - : unit = ()
 # start (fun () ->
@@ -222,7 +251,7 @@ own context, when its group is resumed:
 
 ```ocaml
 # let switch = ref None;;
-val switch : '_weak10 option ref = {contents = None}
+val switch : '_weak11 option ref = {contents = None}
 # let await_forever ~cancel =
     Eio_js_backend.await ~setup:(fun ~resolve:_ ~reject:_ -> ()) ~cancel;;
 val await_forever : cancel:(unit -> unit) -> 'a = <fun>
@@ -286,8 +315,8 @@ waker's turn:
 # Eio_js_backend.set_wakeup (fun _ -> failwith "no hook");;
 - : unit = ()
 # let p, r = Promise.create ();;
-val p : '_weak11 Promise.t = <abstr>
-val r : '_weak11 Promise.u = <abstr>
+val p : '_weak12 Promise.t = <abstr>
+val r : '_weak12 Promise.u = <abstr>
 # start (fun () -> traceln "A got %s" (Promise.await p));;
 Exception: Failure("no hook").
 - : unit = ()
