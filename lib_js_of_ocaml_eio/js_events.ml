@@ -50,14 +50,21 @@ let make_event event_kind ?use_capture ?passive target =
 type cancel = { cancel : unit -> unit }
 
 let with_error_log f x =
-  try f x with e -> Console.console##log (Js.string (Printexc.to_string e))
+  try f x with
+  | Eio.Cancel.Cancelled _ as e -> raise e
+  | e -> Console.console##log (Js.string (Printexc.to_string e))
 
 let seq_loop ~sw evh ?(cancel_handler = false) ?use_capture ?passive target
     handler =
-  let cancel, cancel_resolver = Eio.Promise.create () in
-  let wait_for_cancellation () = Eio.Promise.await cancel in
+  let cancel_p, cancel_resolver = Eio.Promise.create () in
+  let wait_for_cancellation () = Eio.Promise.await cancel_p in
   let cancel =
-    { cancel = (fun () -> Eio.Promise.resolve cancel_resolver ()) }
+    {
+      cancel =
+        (fun () ->
+          if not (Eio.Promise.is_resolved cancel_p) then
+            Eio.Promise.resolve cancel_resolver ());
+    }
   in
   (if cancel_handler then
      let rec aux () =
@@ -85,10 +92,15 @@ let seq_loop ~sw evh ?(cancel_handler = false) ?use_capture ?passive target
   cancel
 
 let async_loop ~sw evh ?use_capture ?passive target handler =
-  let cancel, cancel_resolver = Eio.Promise.create () in
-  let wait_for_cancellation () = Eio.Promise.await cancel in
+  let cancel_p, cancel_resolver = Eio.Promise.create () in
+  let wait_for_cancellation () = Eio.Promise.await cancel_p in
   let cancel =
-    { cancel = (fun () -> Eio.Promise.resolve cancel_resolver ()) }
+    {
+      cancel =
+        (fun () ->
+          if not (Eio.Promise.is_resolved cancel_p) then
+            Eio.Promise.resolve cancel_resolver ());
+    }
   in
   let rec aux () =
     let e =
@@ -327,7 +339,6 @@ let mousewheel ?use_capture ?passive target =
              ?capture:(opt_map Js.bool use_capture)
              ?passive:(opt_map Js.bool passive) target
              (fun (ev : #Dom_html.event Js.t) ~dx ~dy ->
-               Console.console##log ev;
                cancel ();
                resolve (ev, (dx, dy));
                Js.bool true)
@@ -612,8 +623,8 @@ let onload () = make_event Dom_html.Event.load Dom_html.window
 
 let domContentLoaded =
   let complete = Js.string "complete" in
-  let doc = Dom_html.window##.document in
   fun () ->
+    let doc = Dom_html.window##.document in
     if doc##.readyState <> complete then
       let rec aux () =
         let _ : _ Js.t = make_event (Dom.Event.make "readystatechange") doc in
