@@ -59,6 +59,72 @@ Exception: Failure "boom".
 - : unit = ()
 ```
 
+Only the first call to `resolve` or `reject` has an effect, here from
+outside the scheduler, as from a JavaScript callback:
+
+```ocaml
+# let resolvers : ((string -> unit) * (exn -> unit)) option ref = ref None;;
+val resolvers : ((string -> unit) * (exn -> unit)) option ref =
+  {contents = None}
+# let report f =
+    match f () with
+    | v -> traceln "got %s" v
+    | exception ex -> traceln "raised %s" (Printexc.to_string ex);;
+val report : (unit -> string) -> unit = <fun>
+# let await_stashed () =
+    Eio_js_backend.await
+      ~setup:(fun ~resolve ~reject -> resolvers := Some (resolve, reject))
+      ~cancel:(fun () -> traceln "cancel");;
+val await_stashed : unit -> string = <fun>
+# start (fun () -> report await_stashed);;
+- : unit = ()
+# let resolve, reject = Option.get !resolvers in
+  reject (Failure "rejected");
+  resolve "late";
+  reject Exit;;
++raised Failure("rejected")
+- : unit = ()
+```
+
+`resolve` and `reject` are ignored once the fiber is cancelled:
+
+```ocaml
+# start (fun () ->
+    Fiber.first
+      (fun () -> report await_stashed)
+      (fun () -> traceln "cancelling"));;
++cancelling
++cancel
++raised Cancelled: Eio__core__Fiber.Not_first
+- : unit = ()
+# let resolve, reject = Option.get !resolvers in
+  resolve "late";
+  reject Exit;;
+- : unit = ()
+```
+
+If `setup` raises, the fiber gets the exception, unless it was already
+resumed:
+
+```ocaml
+# start (fun () ->
+    report (fun () ->
+        Eio_js_backend.await
+          ~setup:(fun ~resolve:_ ~reject:_ -> failwith "setup failed")
+          ~cancel:(fun () -> traceln "should not cancel")));;
++raised Failure("setup failed")
+- : unit = ()
+# start (fun () ->
+    report (fun () ->
+        Eio_js_backend.await
+          ~setup:(fun ~resolve ~reject:_ ->
+            resolve "sync";
+            failwith "ignored")
+          ~cancel:(fun () -> traceln "should not cancel")));;
++got sync
+- : unit = ()
+```
+
 # With a wakeup hook
 
 The doorbells are rung into a queue, which stands for the JavaScript

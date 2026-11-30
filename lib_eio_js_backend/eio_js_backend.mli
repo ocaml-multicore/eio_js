@@ -39,7 +39,19 @@ val await :
     [cancel] is called right away, and an exception it raises goes to
     the canceller. Otherwise, [cancel] is called in the fiber's context
     once the fiber is resumed, and an exception it raises is raised in
-    the fiber in place of the cancellation exception. *)
+    the fiber in place of the cancellation exception.
+
+    Only the first call to [resolve] or [reject] has an effect, and
+    only if the fiber has not been cancelled; later calls are
+    ignored. They can be called by [setup] itself: the fiber is then
+    resumed once [setup] returns. If [setup] raises an exception, the
+    fiber is resumed with this exception, unless [resolve] or [reject]
+    was already called (the exception is then ignored) or the fiber was
+    cancelled meanwhile (the fiber then gets the cancellation exception
+    and [cancel] is not called, since there is no handle). [cancel] is
+    called at most once, and never once the fiber has been resumed by
+    [resolve] or [reject]: any cleanup needed after completion must be
+    done by the JavaScript callbacks. *)
 
 val set_wakeup : ((unit -> unit) -> unit -> unit) -> unit
 (** [set_wakeup make] lets fibers be resumed in their own JavaScript
