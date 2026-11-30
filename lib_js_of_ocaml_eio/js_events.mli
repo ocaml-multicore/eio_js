@@ -1226,6 +1226,12 @@ val onload : unit -> Dom_html.event Js.t
 (** Returns when the page is loaded *)
 
 val domContentLoaded : unit -> unit
+(** Returns when the HTML document has been parsed (event
+    [DOMContentLoaded]), without waiting for stylesheets, images, and
+    subframes to finish loading. Returns right away if the document
+    is no longer loading ([document.readyState] is ["interactive"] or
+    ["complete"]). *)
+
 val onunload : unit -> Dom_html.event Js.t
 val onbeforeunload : unit -> Dom_html.beforeUnloadEvent Js.t
 val onresize : unit -> Dom_html.event Js.t

@@ -621,16 +621,32 @@ let request_animation_frame () =
 
 let onload () = make_event Dom_html.Event.load Dom_html.window
 
-let domContentLoaded =
-  let complete = Js.string "complete" in
-  fun () ->
-    let doc = Dom_html.window##.document in
-    if doc##.readyState <> complete then
-      let rec aux () =
-        let _ : _ Js.t = make_event (Dom.Event.make "readystatechange") doc in
-        if doc##.readyState <> complete then aux ()
-      in
-      aux ()
+let domContentLoaded () =
+  let doc = Dom_html.window##.document in
+  let ready_state () = Js.to_string doc##.readyState in
+  (* The document is parsed once it is no longer "loading". *)
+  if ready_state () = "loading" then
+    (* As in Lwt_js_events, also wait for the document to be "complete"
+       and for the [load] event of the window, just in case. The
+       document becomes "interactive" before deferred scripts are run
+       and [DOMContentLoaded] is fired, so this is not waited for. *)
+    Eio.Fiber.any
+      [
+        (fun () ->
+          let _ : _ Js.t = make_event Dom_html.Event.domContentLoaded doc in
+          ());
+        (fun () ->
+          let rec aux () =
+            let _ : _ Js.t =
+              make_event (Dom.Event.make "readystatechange") doc
+            in
+            if ready_state () <> "complete" then aux ()
+          in
+          aux ());
+        (fun () ->
+          let _ : _ Js.t = make_event Dom_html.Event.load Dom_html.window in
+          ());
+      ]
 
 let onunload () = make_event Dom_html.Event.unload Dom_html.window
 let onbeforeunload () = make_event Dom_html.Event.beforeunload Dom_html.window
