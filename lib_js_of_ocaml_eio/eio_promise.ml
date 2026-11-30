@@ -35,13 +35,13 @@ let error_of_exn exn =
 
 let make ~sw f =
   let p, resolve, reject = with_resolvers () in
-  (match Eio.Switch.check sw with
-  | () ->
+  (match Eio.Switch.get_error sw with
+  | None ->
       Eio.Fiber.fork ~sw (fun () ->
           match f () with
           | v -> resolve v
           | exception exn -> reject (error_of_exn exn))
-  | exception ((Eio.Cancel.Cancelled _ | Invalid_argument _) as exn) ->
+  | Some exn ->
       (* The switch is cancelled or finished. *)
       reject (error_of_exn exn));
   p

@@ -19,6 +19,10 @@ rejected: JS Error: inner (same object: true)
 * make on cancelled switch
 switch failed with Exit
 rejected: not a JS Error: Cancelled: Stdlib.Exit
+* make on finished switch
+rejected: not a JS Error: Invalid_argument("Cancellation context finished!")
+* run from inside a fiber
+resolved: from run
 * make cancelled while running
 switch failed with Exit
 rejected: not a JS Error: Cancelled: Stdlib.Exit
@@ -34,6 +38,9 @@ fast
 slow
 * Promise.all of made promises
 all: x,y
+* Js_events seq_loop double cancel and cancel_handler
+ping received
+seq_loop cancelled cleanly
 * cross-group wakeup
 B resolved
 A woke: from B

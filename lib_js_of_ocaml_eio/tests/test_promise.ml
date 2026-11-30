@@ -4,6 +4,14 @@ open Js_of_ocaml_eio
 
 let print fmt = Printf.printf (fmt ^^ "\n%!")
 
+let with_resolvers () =
+  let resolvers = ref None in
+  let p =
+    Promise.make (fun ~resolve ~reject -> resolvers := Some (resolve, reject))
+  in
+  let resolve, reject = Option.get !resolvers in
+  (p, resolve, reject)
+
 let describe_error e =
   let v = Promise.error_to_any e in
   if Js.instanceof v Js.error_constr then
@@ -30,7 +38,7 @@ let main () =
   test "await rejected" (fun () ->
       await_result (Promise.reject (js_error "boom")));
   test "await resolved later" (fun () ->
-      let p, resolve, _ = Promise.with_resolvers () in
+      let p, resolve, _ = with_resolvers () in
       Fiber.both
         (fun () -> await_result p)
         (fun () ->
@@ -86,6 +94,21 @@ let main () =
                   "e"))
        with Exit -> print "switch failed with Exit");
       await_result (Option.get !p));
+  test "make on finished switch" (fun () ->
+      let sw = Switch.run Fun.id in
+      let p =
+        Eio_promise.make ~sw (fun () ->
+            print "should not run";
+            "e")
+      in
+      await_result p);
+  test "run from inside a fiber" (fun () ->
+      let p =
+        Eio_promise.run (fun () ->
+            Eio_js.sleep 0.01;
+            "from run")
+      in
+      await_result p);
   test "make cancelled while running" (fun () ->
       let p = ref None in
       (try
@@ -100,7 +123,7 @@ let main () =
        with Exit -> print "switch failed with Exit");
       await_result (Option.get !p));
   test "cancel await (Fiber.first)" (fun () ->
-      let p, resolve, _ = Promise.with_resolvers () in
+      let p, resolve, _ = with_resolvers () in
       let r =
         Fiber.first
           (fun () -> Eio_promise.await ~abort:(fun () -> print "aborted") p)
@@ -113,7 +136,7 @@ let main () =
       Eio_js.sleep 0.01;
       print "late resolution ignored");
   test "cancel await, late rejection" (fun () ->
-      let p, _, reject = Promise.with_resolvers () in
+      let p, _, reject = with_resolvers () in
       let r =
         Fiber.first
           (fun () -> Eio_promise.await p)
@@ -141,7 +164,38 @@ let main () =
             s)
       in
       let l = Eio_promise.await (Promise.all [ mk 0.02 "x"; mk 0.01 "y" ]) in
-      print "all: %s" (String.concat "," l))
+      print "all: %s" (String.concat "," l));
+  test "Js_events seq_loop double cancel and cancel_handler" (fun () ->
+      let event_target_constr : (unit -> Dom_html.eventTarget Js.t) Js.constr =
+        Js.Unsafe.global##._EventTarget
+      in
+      let event_constr : (Js.js_string Js.t -> Dom_html.event Js.t) Js.constr =
+        Js.Unsafe.global##._Event
+      in
+      let target = new%js event_target_constr () in
+      let ev_typ = Dom.Event.make "ping" in
+      let dispatch () =
+        ignore
+          (Js.Unsafe.meth_call target "dispatchEvent"
+             [| Js.Unsafe.inject (new%js event_constr (Js.string "ping")) |]
+            : bool Js.t)
+      in
+      Switch.run @@ fun sw ->
+      let c =
+        Eio_js_events.seq_loop ~sw ~cancel_handler:true
+          (Eio_js_events.make_event ev_typ)
+          target
+          (fun _ c ->
+            print "ping received";
+            c.cancel ();
+            c.cancel ();
+            Eio_js.sleep 10.;
+            print "should not finish")
+      in
+      dispatch ();
+      Eio_js.sleep 0.01;
+      c.cancel ();
+      print "seq_loop cancelled cleanly")
 
 (* Several schedulers started from JavaScript callbacks, as a Worker
    would do for concurrent requests, sharing an Eio promise. *)
@@ -212,7 +266,7 @@ let cross_group_wakeup () =
     (Promise.all [ a; b ])
 
 let () =
-  let p, resolve, _ = Promise.with_resolvers () in
+  let p, resolve, _ = with_resolvers () in
   Eio_js.start (fun () ->
       main ();
       resolve ());
