@@ -410,43 +410,67 @@ let start main =
 
 let await ~setup ~cancel =
   enter @@ fun k ->
-  let resumed = ref false in
+  let state = ref (`Pending k) in
   let finish () =
-    let first = not !resumed in
-    if first then begin
-      resumed := true;
-      Fiber_context.clear_cancel_fn k.fiber
-    end;
-    first
+    match !state with
+    | `Pending k ->
+        state := `Done;
+        Fiber_context.clear_cancel_fn k.fiber;
+        Some k
+    | `Cancelling _ | `Done -> None
   in
   (* [resolve] and [reject] are called from JavaScript callbacks set up
      by [setup], in the fiber's context. *)
   let resolve v =
-    if finish () then Scheduler.resume k.group (fun () -> Suspended.continue k v)
+    match finish () with
+    | Some k -> Scheduler.resume k.group (fun () -> Suspended.continue k v)
+    | None -> ()
   in
   let reject exn =
-    if finish () then
-      Scheduler.resume k.group (fun () -> Suspended.discontinue k exn)
+    match finish () with
+    | Some k -> Scheduler.resume k.group (fun () -> Suspended.discontinue k exn)
+    | None -> ()
   in
   Fiber_context.set_cancel_fn k.fiber (fun exn ->
-      if finish () then
-        Scheduler.wake k.group (fun () -> Suspended.discontinue k exn));
-  try
-    let id = setup ~resolve ~reject in
-    Fiber_context.set_cancel_fn k.fiber (fun exn ->
-        if finish () then
-          if Scheduler.is_current k.group then begin
-            (* Cancelled from the fiber's group: cancel right away. An
-               exception raised by [cancel] goes to the canceller. *)
-            Scheduler.push k.group (fun () -> Suspended.discontinue k exn);
-            cancel id
-          end
-          else
-            (* Cancelled from elsewhere: cancel in the fiber's context,
-               when it is resumed. An exception raised by [cancel] is
-               raised in the fiber, instead of the cancellation. *)
-            Scheduler.wake k.group (fun () ->
-                match cancel id with
-                | () -> Suspended.discontinue k exn
-                | exception exn' -> Suspended.discontinue k exn'))
-  with exn -> reject exn
+      match !state with
+      | `Pending k ->
+          state := `Cancelling (k, exn);
+          Fiber_context.clear_cancel_fn k.fiber
+      | `Cancelling _ | `Done -> ());
+  match setup ~resolve ~reject with
+  | exception exn -> (
+      match !state with
+      | `Cancelling (k, cancel_exn) ->
+          state := `Done;
+          Scheduler.push k.group (fun () ->
+              Suspended.discontinue k cancel_exn)
+      | `Pending _ | `Done -> reject exn)
+  | id -> (
+      match !state with
+      | `Done -> ()
+      | `Cancelling (k, exn) ->
+          state := `Done;
+          Scheduler.push k.group (fun () ->
+              match cancel id with
+              | () -> Suspended.discontinue k exn
+              | exception exn' -> Suspended.discontinue k exn')
+      | `Pending k ->
+          Fiber_context.set_cancel_fn k.fiber (fun exn ->
+              match finish () with
+              | Some k ->
+                  if Scheduler.is_current k.group then begin
+                    (* Cancelled from the fiber's group: cancel right away. An
+                       exception raised by [cancel] goes to the canceller. *)
+                    Scheduler.push k.group (fun () ->
+                        Suspended.discontinue k exn);
+                    cancel id
+                  end
+                  else
+                    (* Cancelled from elsewhere: cancel in the fiber's context,
+                       when it is resumed. An exception raised by [cancel] is
+                       raised in the fiber, instead of the cancellation. *)
+                    Scheduler.wake k.group (fun () ->
+                        match cancel id with
+                        | () -> Suspended.discontinue k exn
+                        | exception exn' -> Suspended.discontinue k exn')
+              | None -> ()))

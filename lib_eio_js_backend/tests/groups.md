@@ -325,3 +325,34 @@ Exception: Failure("no hook").
 +A got w
 - : unit = ()
 ```
+
+`await` handles synchronous resolution in `setup` without leaving a
+stale cancel function, and runs `cancel` if cancelled synchronously
+during `setup`:
+
+```ocaml
+# start (fun () ->
+    Switch.run @@ fun sw ->
+    let v =
+      Eio_js_backend.await
+        ~setup:(fun ~resolve ~reject:_ -> resolve "sync"; ())
+        ~cancel:(fun () -> traceln "should not cancel")
+    in
+    traceln "got %s" v;
+    Switch.fail sw Exit);;
++got sync
+Exception: Stdlib.Exit.
+- : unit = ()
+# start (fun () ->
+    try
+      Switch.run @@ fun sw ->
+      Eio_js_backend.await
+        ~setup:(fun ~resolve:_ ~reject:_ ->
+          Switch.fail sw (Failure "during setup");
+          "handle")
+        ~cancel:(fun h -> traceln "cancelled %s" h)
+    with ex -> traceln "caught: %s" (Printexc.to_string ex));;
++cancelled handle
++caught: Failure("during setup")
+- : unit = ()
+```
