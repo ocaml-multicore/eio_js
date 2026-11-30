@@ -1,0 +1,33 @@
+* Eio_fut.await resolved
+got: a
+* Eio_fut.await_exn error
+error: boom
+* Eio_fut.await abort on cancel
+aborted
+first: timeout
+* Eio_fut.make resolves
+got: b
+* Eio_fut.make on finished switch raises
+raised Invalid_argument: Switch finished!
+* Eio_fut.make_exn resolves
+ok: c
+* Eio_fut.make_exn catches Jv.Error
+error: js fail
+switch not failed
+* Eio_fut.make_exn catches OCaml exn
+error: Failure("ocaml fail")
+switch not failed
+* Eio_fut.make_exn on cancelled switch
+switch failed with Exit
+error: Cancelled: Stdlib.Exit
+* Eio_fut.make_exn cancelled while running
+switch failed with Exit
+error: Cancelled: Stdlib.Exit
+* Eio_brr.Ev.next receives event
+event: hello
+* Eio_brr.Ev.next unlisten on cancel
+first: cancelled (removed: 1)
+* cross-group wakeup
+B resolved
+A woke: from B
+B after yield

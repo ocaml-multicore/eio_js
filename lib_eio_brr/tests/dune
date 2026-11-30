@@ -1,0 +1,68 @@
+(executable
+ (name test_brr)
+ (modes byte)
+ (libraries eio_brr))
+
+(rule
+ (alias runtest)
+ (package eio_brr)
+ (enabled_if %{bin-available:node})
+ (deps test_brr.bc)
+ (action
+  (progn
+   (run js_of_ocaml --effects=cps test_brr.bc -o js_cps.js)
+   (with-stdout-to
+    js_cps.out
+    (run node js_cps.js))
+   (diff test_brr.expected js_cps.out))))
+
+(rule
+ (alias runtest)
+ (package eio_brr)
+ (enabled_if %{bin-available:node})
+ (deps test_brr.bc)
+ (action
+  (progn
+   (run
+    js_of_ocaml
+    --effects=double-translation
+    test_brr.bc
+    -o
+    js_double_translation.js)
+   (with-stdout-to
+    js_double_translation.out
+    (run node js_double_translation.js))
+   (diff test_brr.expected js_double_translation.out))))
+
+(rule
+ (alias runtest)
+ (package eio_brr)
+ (enabled_if
+  (and %{bin-available:node} %{bin-available:wasm_of_ocaml}))
+ (deps test_brr.bc)
+ (action
+  (progn
+   (run wasm_of_ocaml --effects=cps test_brr.bc -o wasm_cps.js)
+   (with-stdout-to
+    wasm_cps.out
+    (run node wasm_cps.js))
+   (diff test_brr.expected wasm_cps.out))))
+
+(rule
+ (alias runtest)
+ (package eio_brr)
+ (enabled_if
+  (and %{bin-available:node} %{bin-available:wasm_of_ocaml}))
+ (deps test_brr.bc)
+ (action
+  (progn
+   (run
+    wasm_of_ocaml
+    --effects=double-translation
+    test_brr.bc
+    -o
+    wasm_double_translation.js)
+   (with-stdout-to
+    wasm_double_translation.out
+    (run node wasm_double_translation.js))
+   (diff test_brr.expected wasm_double_translation.out))))
