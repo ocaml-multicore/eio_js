@@ -6,7 +6,7 @@ open Brr_webworkers
 
     See the {{:https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API}Service Worker API}.
 
-    The fetch caches and events are in {!Brr_io.Fetch}. *)
+    The fetch caches and events are in {!Eio_brr_io.Fetch}. *)
 module Service_worker : sig
   (** Ressources preloading *)
   module Navigation_preload_manager : sig
@@ -52,7 +52,7 @@ module Service_worker : sig
   (** Service worker containers. *)
   module Container : sig
     val ready : Service_worker.Container.t -> Service_worker.Registration.t
-    (** [ready c] is a future that resolves when a service worker is
+    (** [ready c] waits until a service worker is
         {{:https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorkerContainer/ready}active}. *)
 
     val register :

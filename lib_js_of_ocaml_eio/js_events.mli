@@ -18,7 +18,7 @@
  * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
  *)
 
-(** Programming mouse or keyboard events handlers using Lwt *)
+(** Programming mouse or keyboard events handlers using Eio *)
 
 open Js_of_ocaml
 
@@ -34,12 +34,12 @@ open Js_of_ocaml
 
    {[Eio_js_events.click elt1]}
 
-   Defining a thread that waits for ESC key on an element:
+   Defining a function that waits for ESC key on an element:
 
    {[let rec esc elt =
       let ev = keydown elt in
       if ev##.keyCode = 27
-      then Lwt.return ev
+      then ev
       else esc elt]}
 
   {2 Create Eio fibers for events} *)
@@ -50,9 +50,9 @@ val make_event :
   ?passive:bool ->
   #Dom_html.eventTarget Js.t ->
   'a Js.t
-(** [make_event ev target] creates an Eio fiber that waits
-    for the event [ev] to happen on [target] (once).
-    This thread isa cancellable.
+(** [make_event ev target] waits for the event [ev] to happen on
+    [target] (once).
+    This operation is cancellable.
     If you set the optional parameter [~use_capture:true],
     the event will be caught during the capture phase,
     otherwise it is caught during the bubbling phase
@@ -73,11 +73,11 @@ val seq_loop :
   'target ->
   ('event -> cancel -> unit) ->
   cancel
-(** [seq_loop (make_event ev) target handler] creates a looping Eio
+(** [seq_loop ~sw (make_event ev) target handler] creates a looping Eio
     fiber that waits for the event [ev] to happen on [target], then
-    execute [handler], and start again waiting for the event. Events
+    executes [handler], and starts again waiting for the event. Events
     happening during the execution of the handler are ignored. See
-    [async_loop] and [buffered_loop] for alternative semantics.
+    [async_loop] for alternative semantics.
 
     For example, the [clicks] function below is defined by:
 
@@ -154,9 +154,9 @@ val func_limited_loop :
   'a ->
   ('b -> cancel -> unit) ->
   cancel
-(** [func_limited_loop event delay_fun target handler] will behave like
-    [Lwt_js_events.async_loop event target handler] but it will run [delay_fun]
-    first, and execute [handler] only when [delay_fun] is finished and
+(** [func_limited_loop ~sw event delay_fun target handler] behaves like
+    [async_loop ~sw event target handler] but runs [delay_fun]
+    first, and executes [handler] only when [delay_fun] is finished and
     no other event occurred in the meantime.
 
     This allows to limit the number of events caught.

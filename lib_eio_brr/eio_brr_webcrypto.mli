@@ -109,7 +109,7 @@ module Subtle_crypto : sig
     [ `Buffer of Tarray.Buffer.t | `Json_web_key of Json.t ]
   (** [export_key s f k] is the key [k]
       {{:https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/exportKey}exported} in format [f]. [`Json_web_key] is only returned if
-      {!Brr_webcrypto.Crypto_algo.Format.jwk} is specified. *)
+      [Brr_webcrypto.Crypto_key.Format.jwk] is specified. *)
 
   val import_key :
     Brr_webcrypto.Subtle_crypto.t ->

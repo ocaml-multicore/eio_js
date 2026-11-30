@@ -166,7 +166,7 @@ module Fetch : sig
       unit
     (** [respond_with e ~sw fn] replace the browser's default fetch handling
         with the {{:https://developer.mozilla.org/en-US/docs/Web/API/FetchEvent/respondWith}
-        response} [fn []]. Function [fn] is run in a new fiber attached to [sw]. *)
+        response} [fn ()]. Function [fn] is run in a new fiber attached to [sw]. *)
   end
 
   val url :
@@ -233,7 +233,7 @@ module Media : sig
     (** [enumerate m]
     {{:https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/enumerateDevices}determines}
     a list of connected media devices. Monitor changes by listening
-    {!Ev.devicechange} on [m]. *)
+    [Brr_io.Media.Devices.Ev.devicechange] on [m]. *)
 
     val get_user_media :
       Brr_io.Media.Devices.t ->
@@ -266,12 +266,7 @@ module Media : sig
 
   (** {1:el Media element interface} *)
 
-  (** The HTML {{:https://developer.mozilla.org/en-US/docs/Web/API/HTMLMediaElem
-ent}media element interface}.
-
-      {b Warning.} This binding is incomplete, the modules
-      {!El.Audio_track}, {!El.Video_track}, {!El.Text_track} are mostly
-      empty. *)
+  (** The HTML {{:https://developer.mozilla.org/en-US/docs/Web/API/HTMLMediaElement}media element interface}. *)
   module El : sig
     val play : Brr_io.Media.El.t -> unit
     (** [play m]

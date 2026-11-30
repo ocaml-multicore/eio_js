@@ -12,13 +12,13 @@ val await_exn : ?abort:(unit -> unit) -> 'a Fut.or_error -> 'a
 val make : sw:Eio.Switch.t -> (unit -> 'a) -> 'a Fut.t
 (** [make ~sw fn] runs [fn] in a new fiber (attached to [sw]) and
     returns a future whose value is the return value of the
-    function. Raises immediately via {!Eio.Switch.check} if [sw] is
+    function. Raises immediately via [Eio.Switch.check] if [sw] is
     already cancelled or finished. *)
 
 val make_exn : sw:Eio.Switch.t -> (unit -> 'a) -> 'a Fut.or_error
 (** [make_exn ~sw fn] runs [fn] in a new fiber (attached to [sw]) and
     returns a future whose value is either [Ok v] or [Error err] if the
-    function raises an exception (without failing [sw]). A {!Jv.Error}
+    function raises an exception (without failing [sw]). A [Jv.Error]
     exception is preserved; any other exception is converted to a
-    {!Jv.Error.t}. If [sw] is already cancelled or finished, [fn] is
+    [Jv.Error.t]. If [sw] is already cancelled or finished, [fn] is
     not run and the future resolves with the switch error. *)

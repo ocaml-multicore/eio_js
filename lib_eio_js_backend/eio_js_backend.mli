@@ -62,4 +62,5 @@ val set_wakeup : ((unit -> unit) -> unit -> unit) -> unit
 
 val set_uncaught_exception_handler :
   (exn -> Printexc.raw_backtrace -> unit) -> unit
-(** [start fn] registers [fn] as the handler for uncaught exceptions. *)
+(** [set_uncaught_exception_handler fn] registers [fn] as the handler for
+    uncaught exceptions. *)

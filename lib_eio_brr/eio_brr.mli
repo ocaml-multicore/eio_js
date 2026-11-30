@@ -4,7 +4,7 @@ val start : (unit -> unit) -> unit
 (** [start f] executes function [f] asynchronously in a context where
     Eio operations can be performed.
 
-    This function is an alias for {!Eio_js_scheduler.start}.
+    This function is an alias for {!Eio_js_backend.start}.
 *)
 
 (** {1 Eio variants of Brr functions} *)
@@ -60,7 +60,7 @@ module El : sig
   (** [request_pointer_lock e] requests the pointer to be locked
       to [e] in the document it belongs to. This listens on the
       document for the next [Brr.Ev.pointerlockchange] and
-      [Brr.Ev.pointerlockerror] to resolve the future appropriately. *)
+      [Brr.Ev.pointerlockerror] before returning. *)
 
   (** {1 Fullscreen} *)
 
