@@ -81,11 +81,15 @@ val seq_loop :
 
     For example, the [clicks] function below is defined by:
 
-    [let clicks ?use_capture ?passive t = seq_loop click ?use_capture ?passive t]
+    [let clicks ~sw ?cancel_handler ?use_capture ?passive t =
+       seq_loop ~sw click ?cancel_handler ?use_capture ?passive t]
 
     The loop can be cancelled by calling the returned [cancel] function.
-    In order for the loop to be canceled from within the handler,
-    the handler also receives the function as its second parameter.
+    The loop and the handlers run in fibers attached to [sw]: thus,
+    [Eio.Switch.run] does not return until the loop is cancelled (or
+    [sw] fails). In order for the loop to be canceled from within the
+    handler, the handler also receives the function as its second
+    parameter.
 
     By default, cancelling the loop will not cancel the potential
     currently running handler. This behaviour can be changed by
@@ -137,7 +141,8 @@ val buffered_loop :
 *)
 *)
 val async : sw:Eio.Switch.t -> (unit -> unit) -> unit
-(** [async t] records a thread to be executed later.
+(** [async ~sw f] runs [f] in a new fiber attached to [sw], after
+    yielding.
     It is implemented by forking a fiber that immediately calls [Eio_js.yield].
     This is useful if you want to create a new event listener
     when you are inside an event handler.

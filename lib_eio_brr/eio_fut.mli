@@ -4,7 +4,7 @@ val await : ?abort:(unit -> unit) -> 'a Fut.t -> 'a
     the fiber is cancelled. *)
 
 val await_exn : ?abort:(unit -> unit) -> 'a Fut.or_error -> 'a
-(** [await ?abort f] waits for the completion of future [f] and
+(** [await_exn ?abort f] waits for the completion of future [f] and
     returns its value. An exception is raised in case of a JavaScript
     error. The optional [abort] function is called when the fiber is
     cancelled. *)
