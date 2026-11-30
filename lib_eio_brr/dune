@@ -3,4 +3,5 @@
  (public_name eio_brr)
  (wrapped false)
  (modes byte)
+ (private_modules eio_brr_wakeup)
  (libraries eio_js_backend brr))

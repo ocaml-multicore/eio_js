@@ -17,11 +17,13 @@
  *)
 
 (* The scheduler executes eagerly the active fibers until the run
-   queue gets empty. It becomes active when the function [start] is
+   queues get empty. It becomes active when the function [start] is
    called or when a fiber is resumed.
 
-   There is no protection against busy yielding. We expect the
-   programs to perform some computations in response to external
+   There is no protection against busy yielding within a group of
+   fibers (see below). Groups take turns: while other groups are
+   waiting, a group gives way after each step of its fibers. We expect
+   the programs to perform some computations in response to external
    events for some finite amount of time and to be otherwise idle.
 *)
 
@@ -42,6 +44,8 @@ module Run_queue : sig
 
   val pop : 'a t -> 'a option
   (** [pop q] pops the next item of the queue if available. *)
+
+  val is_empty : 'a t -> bool
 end = struct
   type 'a t = 'a Lwt_dllist.t
 
@@ -49,13 +53,54 @@ end = struct
   let push q v = ignore (Lwt_dllist.add_r v q : 'a Lwt_dllist.node)
   let push_head q v = ignore (Lwt_dllist.add_l v q : 'a Lwt_dllist.node)
   let pop q = Lwt_dllist.take_opt_l q
+  let is_empty q = Lwt_dllist.is_empty q
 end
 
 type suspend = Suspend
 
+(* Fibers are grouped: each call to [start] makes a group, and the fibers
+   it forks belong to it. A group stands for a JavaScript execution
+   context, e.g. a request in a Cloudflare Worker, where I/O must be done
+   on behalf of the right request.
+
+   A group's fibers are run from its own run queue, in turns. A turn is
+   "own" when it runs in the group's context: started by [start], or
+   from a JavaScript callback registered by one of its fibers (through
+   [await]), or from its doorbell. Other wakeups (through [Eio.Promise],
+   cancellation, ...) can come from anywhere, e.g. from a fiber of
+   another group, or from JavaScript code of another request: they go
+   through the group's doorbell, a function made by the wakeup hook
+   ({!set_wakeup}) when the group last became idle during an own turn,
+   hence in its context. A group without a doorbell (no hook, or it did
+   not get idle during an own turn yet) is run in the waker's turn,
+   after the current group.
+
+   Groups take turns. A group run in the same turn as the current one
+   (no doorbell) waits in [pending]; a group whose doorbell was rung
+   waits for a callback, which can only run once the current JavaScript
+   turn is over. While other groups are waiting, the current group gives
+   way after each step: it goes back to [pending] in the first case,
+   and rings its own doorbell in the second case. In the second case, it
+   gives way once per doorbell rung by another group, so that a
+   doorbell that never fires (its request is over) does not slow down
+   the others. *)
+
+type group = {
+  queue : (unit -> suspend) Run_queue.t;
+  mutable live : int;  (** Fibers not finished. *)
+  mutable doorbell : (unit -> unit) option;
+      (** Made during an own turn, not rung yet. *)
+  mutable rung : bool;  (** Its doorbell was rung and has not fired yet. *)
+  mutable queued : bool;  (** In [pending]. *)
+  mutable seen : int;
+      (** Doorbells rung when it last gave way through a doorbell of its
+          own. *)
+}
+
 module Suspended = struct
   type 'a t = {
     fiber : Eio.Private.Fiber_context.t;
+    group : group;
     k : ('a, suspend) Effect.Deep.continuation;
   }
 
@@ -70,42 +115,8 @@ module Suspended = struct
     Effect.Deep.discontinue t.k ex
 end
 
-module Scheduler : sig
-  val activate : (unit -> suspend) -> unit
-  val next : unit -> suspend
-  val enqueue_thread : 'a Suspended.t -> 'a -> unit
-  val enqueue_failed_thread : 'a Suspended.t -> exn -> unit
-  val enqueue_at_head : 'a Suspended.t -> 'a -> unit
-end = struct
-  let run_queue = Run_queue.create ()
-  let active = ref false
-
-  let resume fn =
-    assert (not !active);
-    active := true;
-    let Suspend = fn () in
-    active := false
-
-  let next () =
-    assert !active;
-    match Run_queue.pop run_queue with Some fn -> fn () | None -> Suspend
-
-  let resume_if_needed () = if not !active then resume next
-
-  let enqueue_thread k v =
-    Run_queue.push run_queue (fun () -> Suspended.continue k v);
-    resume_if_needed ()
-
-  let enqueue_failed_thread k v =
-    Run_queue.push run_queue (fun () -> Suspended.discontinue k v);
-    resume_if_needed ()
-
-  let enqueue_at_head k v =
-    assert !active;
-    Run_queue.push_head run_queue (fun () -> Suspended.continue k v)
-
-  let activate fn = if !active then Run_queue.push run_queue fn else resume fn
-end
+let wakeup : ((unit -> unit) -> unit -> unit) option ref = ref None
+let set_wakeup make = wakeup := Some make
 
 let default_uncaught_exception_handler exn raw_backtrace =
   Printexc.default_uncaught_exception_handler exn raw_backtrace;
@@ -114,21 +125,241 @@ let default_uncaught_exception_handler exn raw_backtrace =
 let uncaught_exception_handler = ref default_uncaught_exception_handler
 let set_uncaught_exception_handler fn = uncaught_exception_handler := fn
 
+module Scheduler : sig
+  val new_group : unit -> group
+  val is_current : group -> bool
+
+  val activate : group -> (unit -> suspend) -> unit
+  (** Run a new group. *)
+
+  val next : unit -> suspend
+
+  val wake : group -> (unit -> suspend) -> unit
+  (** Queue a fiber woken from anywhere. *)
+
+  val resume : group -> (unit -> suspend) -> unit
+  (** Queue a fiber resumed from a JavaScript callback it registered. *)
+
+  val push : group -> (unit -> suspend) -> unit
+  (** Queue a fiber of the current group. *)
+
+  val push_head : group -> (unit -> suspend) -> unit
+end = struct
+  (* The group being run, if any. *)
+  let current : group option ref = ref None
+
+  (* Whether the current turn is an own turn of [current]. *)
+  let own_turn = ref false
+
+  (* Fibers run since [current] got the turn. *)
+  let steps = ref 0
+
+  (* Groups to run in this turn, after the current one, and whether the
+     turn is theirs. *)
+  let pending : (group * bool) Queue.t = Queue.create ()
+
+  (* Doorbells rung so far, and doorbells rung and not fired yet. *)
+  let rings = ref 0
+  let outstanding = ref 0
+
+  let new_group () =
+    {
+      queue = Run_queue.create ();
+      live = 0;
+      doorbell = None;
+      rung = false;
+      queued = false;
+      seen = -1 (* Gives way to the doorbells already rung. *);
+    }
+
+  let is_current g = match !current with Some g' -> g' == g | None -> false
+
+  let queue g ~own =
+    if not g.queued then begin
+      g.queued <- true;
+      Queue.push (g, own) pending
+    end
+
+  let set_rung g b =
+    if g.rung <> b then begin
+      g.rung <- b;
+      if b then begin
+        incr rings;
+        incr outstanding
+      end
+      else decr outstanding
+    end
+
+  let others_waiting g =
+    (not (Queue.is_empty pending))
+    || (!outstanding > (if g.rung then 1 else 0) && !rings > g.seen)
+
+  let rec enter g ~own =
+    current := Some g;
+    own_turn := own;
+    steps := 0;
+    match next () with
+    | Suspend -> ()
+    | exception exn ->
+        (* Leave the scheduler in a usable state. The remaining groups
+           are run at the next turn. *)
+        let bt = Printexc.get_raw_backtrace () in
+        (match !current with
+        | Some g' ->
+            current := None;
+            if not (Run_queue.is_empty g'.queue) then queue g' ~own:false
+        | None -> ());
+        Printexc.raise_with_backtrace exn bt
+
+  and next () =
+    let g = Option.get !current in
+    if !steps > 0 && (not (Run_queue.is_empty g.queue)) && others_waiting g
+    then give_way g
+    else
+      match Run_queue.pop g.queue with
+      | Some fn ->
+          incr steps;
+          fn ()
+      | None ->
+          (* [g] is idle. Prepare its doorbell if in its context. *)
+          if g.live > 0 && Option.is_none g.doorbell && !own_turn && not g.rung
+          then g.doorbell <- make_doorbell g;
+          switch ()
+
+  and switch () =
+    match Queue.take_opt pending with
+    | Some (g, own) ->
+        g.queued <- false;
+        current := Some g;
+        own_turn := own;
+        steps := 0;
+        next ()
+    | None ->
+        current := None;
+        Suspend
+
+  (* Let the waiting groups run, and run [g] again after them. *)
+  and give_way g =
+    if not (Queue.is_empty pending) then begin
+      queue g ~own:!own_turn;
+      switch ()
+    end
+    else begin
+      (* The waiting groups wait for the end of the JavaScript turn:
+         resume [g] in a later turn, through its doorbell. *)
+      if g.rung then
+        (* Its doorbell, rung earlier, may fire before those of the
+           waiting groups: [g] will give way again then. *)
+        switch ()
+      else begin
+        let doorbell =
+          match g.doorbell with
+          | Some _ as d -> d
+          | None -> if !own_turn then make_doorbell g else None
+        in
+        g.doorbell <- None;
+        Option.iter (fun d -> ring g d ~fallback:ignore) doorbell;
+        g.seen <- !rings;
+        (* If [g]'s doorbell could not be rung (or was answered right
+           away), [g] keeps running. *)
+        if g.rung then switch () else next ()
+      end
+    end
+
+  and make_doorbell g =
+    match !wakeup with
+    | None -> None
+    | Some make -> (
+        match make (answer g) with
+        | d -> Some d
+        | exception exn ->
+            let bt = Printexc.get_raw_backtrace () in
+            !uncaught_exception_handler exn bt;
+            None)
+
+  and ring g d ~fallback =
+    set_rung g true;
+    match d () with
+    | () -> ()
+    | exception exn ->
+        let bt = Printexc.get_raw_backtrace () in
+        set_rung g false;
+        fallback ();
+        !uncaught_exception_handler exn bt
+
+  (* Called by the doorbell, in [g]'s context. *)
+  and answer g () =
+    if g.rung then begin
+      set_rung g false;
+      match !current with
+      | None -> enter g ~own:true
+      | Some g' when g' == g -> ()
+      | Some _ -> schedule g
+    end
+
+  (* Run [g] later, in its own context if possible. *)
+  and schedule g =
+    if not (g.queued || g.rung) then
+      match g.doorbell with
+      | Some d ->
+          g.doorbell <- None;
+          ring g d ~fallback:(fun () -> run_here g)
+      | None -> run_here g
+
+  (* Run [g] in the current context. *)
+  and run_here g =
+    match !current with None -> enter g ~own:false | Some _ -> queue g ~own:false
+
+  let activate g fn =
+    Run_queue.push g.queue fn;
+    match !current with
+    | None -> enter g ~own:true
+    | Some _ -> queue g ~own:!own_turn
+
+  let push g fn =
+    assert (is_current g);
+    Run_queue.push g.queue fn
+
+  let wake g fn =
+    Run_queue.push g.queue fn;
+    match !current with
+    | Some g' when g' == g -> ()
+    | Some _ -> schedule g
+    | None ->
+        if (Option.is_some g.doorbell || g.rung) && not g.queued then schedule g
+        else enter g ~own:false
+
+  let resume g fn =
+    Run_queue.push g.queue fn;
+    match !current with
+    | Some g' when g' == g -> ()
+    | Some _ -> schedule g
+    | None -> enter g ~own:true
+
+  let push_head g fn =
+    assert (is_current g);
+    Run_queue.push_head g.queue fn
+end
+
 type _ Effect.t += Enter : ('a Suspended.t -> unit) -> 'a Effect.t
 
 let enter fn = Effect.perform (Enter fn)
 
 let start main =
+  let group = Scheduler.new_group () in
   let rec fork ~new_fiber:fiber fn =
+    group.live <- group.live + 1;
     Effect.Deep.match_with fn ()
       {
         retc =
           (fun () ->
+            group.live <- group.live - 1;
             Fiber_context.destroy fiber;
             Scheduler.next ());
         exnc =
           (fun ex ->
             let bt = Printexc.get_raw_backtrace () in
+            group.live <- group.live - 1;
             Fiber_context.destroy fiber;
             !uncaught_exception_handler ex bt;
             Scheduler.next ());
@@ -139,10 +370,13 @@ let start main =
             | Eio.Private.Effects.Suspend f ->
                 Some
                   (fun k ->
-                    let k = { Suspended.k; fiber } in
+                    let k = { Suspended.k; fiber; group } in
                     f fiber (function
-                      | Ok v -> Scheduler.enqueue_thread k v
-                      | Error ex -> Scheduler.enqueue_failed_thread k ex);
+                      | Ok v ->
+                          Scheduler.wake group (fun () -> Suspended.continue k v)
+                      | Error ex ->
+                          Scheduler.wake group (fun () ->
+                              Suspended.discontinue k ex));
                     Scheduler.next ())
             | Enter fn ->
                 Some
@@ -150,13 +384,13 @@ let start main =
                     match Fiber_context.get_error fiber with
                     | Some exn -> Effect.Deep.discontinue k exn
                     | None ->
-                        fn { Suspended.k; fiber };
+                        fn { Suspended.k; fiber; group };
                         Scheduler.next ())
             | Eio.Private.Effects.Fork (new_fiber, f) ->
                 Some
                   (fun k ->
-                    let k = { Suspended.k; fiber } in
-                    Scheduler.enqueue_at_head k ();
+                    let k = { Suspended.k; fiber; group } in
+                    Scheduler.push_head group (fun () -> Suspended.continue k ());
                     fork ~new_fiber f)
             | Eio.Private.Effects.Get_context ->
                 Some (fun k -> Effect.Deep.continue k fiber)
@@ -164,27 +398,47 @@ let start main =
       }
   in
   let new_fiber = Fiber_context.make_root () in
-  Scheduler.activate (fun () -> fork ~new_fiber main)
+  Scheduler.activate group (fun () -> fork ~new_fiber main)
 
 let await ~setup ~cancel =
   enter @@ fun k ->
   let resumed = ref false in
-  let resolve v =
-    if not !resumed then (
+  let finish () =
+    let first = not !resumed in
+    if first then begin
       resumed := true;
-      Fiber_context.clear_cancel_fn k.fiber;
-      Scheduler.enqueue_thread k v)
+      Fiber_context.clear_cancel_fn k.fiber
+    end;
+    first
+  in
+  (* [resolve] and [reject] are called from JavaScript callbacks set up
+     by [setup], in the fiber's context. *)
+  let resolve v =
+    if finish () then Scheduler.resume k.group (fun () -> Suspended.continue k v)
   in
   let reject exn =
-    if not !resumed then (
-      resumed := true;
-      Fiber_context.clear_cancel_fn k.fiber;
-      Scheduler.enqueue_failed_thread k exn)
+    if finish () then
+      Scheduler.resume k.group (fun () -> Suspended.discontinue k exn)
   in
-  Fiber_context.set_cancel_fn k.fiber reject;
+  Fiber_context.set_cancel_fn k.fiber (fun exn ->
+      if finish () then
+        Scheduler.wake k.group (fun () -> Suspended.discontinue k exn));
   try
     let id = setup ~resolve ~reject in
     Fiber_context.set_cancel_fn k.fiber (fun exn ->
-        cancel id;
-        reject exn)
+        if finish () then
+          if Scheduler.is_current k.group then begin
+            (* Cancelled from the fiber's group: cancel right away. An
+               exception raised by [cancel] goes to the canceller. *)
+            Scheduler.push k.group (fun () -> Suspended.discontinue k exn);
+            cancel id
+          end
+          else
+            (* Cancelled from elsewhere: cancel in the fiber's context,
+               when it is resumed. An exception raised by [cancel] is
+               raised in the fiber, instead of the cancellation. *)
+            Scheduler.wake k.group (fun () ->
+                match cancel id with
+                | () -> Suspended.discontinue k exn
+                | exception exn' -> Suspended.discontinue k exn'))
   with exn -> reject exn

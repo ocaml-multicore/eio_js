@@ -2,5 +2,6 @@
  (name js_of_ocaml_eio)
  (public_name js_of_ocaml-eio)
  (modes byte)
+ (private_modules wakeup)
  (libraries eio_js_backend js_of_ocaml)
  (preprocess (pps js_of_ocaml-ppx)))

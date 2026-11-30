@@ -1,3 +1,5 @@
+let () = Eio_brr_wakeup.install ()
+
 let await ?abort fut =
   Eio_js_backend.await
     ~setup:(fun ~resolve ~reject:_ -> Fut.await fut resolve)

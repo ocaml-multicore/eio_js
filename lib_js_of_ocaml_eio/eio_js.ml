@@ -1,3 +1,4 @@
+let () = Wakeup.install ()
 let start = Eio_js_backend.start
 
 let sleep d =

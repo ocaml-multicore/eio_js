@@ -184,6 +184,33 @@ let concurrent_starts () =
        (Promise.all [ a; b; c; d ])
       : unit Promise.t)
 
+(* A fiber woken by another group (another "request") resumes in its own
+   group, after the waker's turn, from a JS promise callback; not in the
+   middle of the waker's turn. *)
+let cross_group_wakeup () =
+  print "* cross-group wakeup";
+  let shared, set_shared = Eio.Promise.create () in
+  let a =
+    Eio_promise.run (fun () ->
+        let v = Eio.Promise.await shared in
+        print "A woke: %s" v;
+        "A")
+  in
+  let b =
+    Eio_promise.run (fun () ->
+        Eio_js.sleep 0.01;
+        Eio.Promise.resolve set_shared "from B";
+        print "B resolved";
+        Fiber.yield ();
+        print "B after yield";
+        "B")
+  in
+  Promise.then_
+    (fun l ->
+      print "cross-group results: %s" (String.concat ", " l);
+      Promise.resolve ())
+    (Promise.all [ a; b ])
+
 let () =
   let p, resolve, _ = Promise.with_resolvers () in
   Eio_js.start (fun () ->
@@ -191,8 +218,6 @@ let () =
       resolve ());
   ignore
     (Promise.then_
-       (fun () ->
-         concurrent_starts ();
-         Promise.resolve ())
+       (fun () -> Promise.then_ (fun () -> concurrent_starts (); Promise.resolve ()) (cross_group_wakeup ()))
        p
       : unit Promise.t)
