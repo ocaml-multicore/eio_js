@@ -26,4 +26,10 @@ val make_exn : sw:Eio.Switch.t -> (unit -> 'a) -> 'a Fut.or_error
     function raises an exception (without failing [sw]). A [Jv.Error]
     exception is preserved; any other exception is converted to a
     [Jv.Error.t]. If [sw] is already cancelled or finished, [fn] is
-    not run and the future resolves with the switch error. *)
+    not run and the future resolves with the switch error.
+
+    Every exception is turned into an error, including
+    [Eio.Cancel.Cancelled] (when [sw] is cancelled while [fn] runs)
+    and exceptions such as [Assert_failure] that indicate a bug: they
+    are not reported elsewhere, so they are lost if the future is
+    never awaited. *)

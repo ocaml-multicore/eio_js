@@ -24,7 +24,13 @@ val make : sw:Eio.Switch.t -> (unit -> 'a) -> 'a Promise.t
     [Js.Js_error.Exn e], and [Promise.error_of_exn exn] for any other
     exception [exn]. If [sw] is already cancelled or finished, the
     function is not run and the promise is rejected with the exception
-    returned by [Eio.Switch.get_error]. *)
+    returned by [Eio.Switch.get_error].
+
+    Every exception is turned into a rejection, including
+    [Eio.Cancel.Cancelled] (when [sw] is cancelled while [fn] runs)
+    and exceptions such as [Assert_failure] that indicate a bug: they
+    are not reported elsewhere, so they are lost if the rejection is
+    not handled. *)
 
 val run : (unit -> 'a) -> 'a Promise.t
 (** [run fn] runs [fn] in a new Eio context ({!Eio_js.start}) and returns
