@@ -31,3 +31,6 @@ first: cancelled (removed: 1)
 B resolved
 A woke: from B
 B after yield
+* uncaught exception without exit
+start returned
+still running

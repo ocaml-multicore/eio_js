@@ -17,4 +17,34 @@ let make resume =
       : unit Promise.t);
   fun () -> !ring ()
 
-let install () = Eio_js_backend.set_wakeup make
+(* Whether [exit] can exit the program, following the checks of the
+   js_of_ocaml and wasm_of_ocaml runtimes. Otherwise (in a browser),
+   [exit] raises an exception that cannot be caught under Wasm, which
+   leaves the scheduler unusable. *)
+let exit_available () =
+  let rec find o path =
+    match path with
+    | [] -> Some o
+    | p :: rem ->
+        let v = Js.Unsafe.get o (Js.string p) in
+        if Js.Optdef.test v && Js.Opt.test v then find v rem else None
+  in
+  let is_function path =
+    match find Js.Unsafe.global path with
+    | Some f -> Js.to_string (Js.typeof f) = "function"
+    | None -> false
+  in
+  is_function [ "quit" ]
+  ||
+  match Sys.backend_type with
+  | Other "wasm_of_ocaml" ->
+      Option.is_some (find Js.Unsafe.global [ "process"; "versions"; "node" ])
+  | _ -> is_function [ "process"; "exit" ] || is_function [ "std"; "exit" ]
+
+let uncaught_exception_handler exn bt =
+  Printexc.default_uncaught_exception_handler exn bt;
+  if exit_available () then exit 2
+
+let install () =
+  Eio_js_backend.set_wakeup make;
+  Eio_js_backend.set_uncaught_exception_handler uncaught_exception_handler

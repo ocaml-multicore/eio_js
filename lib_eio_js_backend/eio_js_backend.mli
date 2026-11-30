@@ -11,9 +11,13 @@ val start : (unit -> unit) -> unit
     turn (see {!set_wakeup}), without waiting for them to complete.
 
     If [fn ()] raises an exception, the exception is passed to a
-    handler that by default outputs the exception to [stderr] and
-    exits the program (when this makes sense, that is, in particular,
-    not in a browser environment).
+    handler (see {!set_uncaught_exception_handler}) that by default
+    outputs the exception to [stderr] and exits the program.
+    [Eio_brr] and [Js_of_ocaml_eio] replace this default by a handler
+    that only exits the program when the JavaScript environment
+    provides a way to do so ([quit], or [process.exit] in Node.js); in
+    a browser, the exception is output and the other fibers keep
+    running.
 
     You should not expect effect handlers set-up outside of [start fn]
     to be available during the execution of function [fn].
@@ -63,4 +67,6 @@ val set_wakeup : ((unit -> unit) -> unit -> unit) -> unit
 val set_uncaught_exception_handler :
   (exn -> Printexc.raw_backtrace -> unit) -> unit
 (** [set_uncaught_exception_handler fn] registers [fn] as the handler for
-    uncaught exceptions. *)
+    uncaught exceptions. [Eio_brr] and [Js_of_ocaml_eio] register their
+    own handler (see {!start}) when their modules are initialized, so a
+    handler registered by the program afterwards takes precedence. *)

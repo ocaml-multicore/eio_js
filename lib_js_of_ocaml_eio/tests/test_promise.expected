@@ -41,6 +41,9 @@ all: x,y
 * Js_events seq_loop double cancel and cancel_handler
 ping received
 seq_loop cancelled cleanly
+* uncaught exception without exit
+start returned
+still running
 * cross-group wakeup
 B resolved
 A woke: from B

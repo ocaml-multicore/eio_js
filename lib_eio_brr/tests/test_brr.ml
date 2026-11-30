@@ -145,6 +145,17 @@ let main () =
           print "B after yield";
           Eio.Promise.resolve set_done_b ());
       Eio.Promise.await done_a;
-      Eio.Promise.await done_b)
+      Eio.Promise.await done_b);
+  test "uncaught exception without exit" (fun () ->
+      (* As in a browser: no [process.exit] (nor [quit]). The exception
+         is reported on stderr, and the other fibers keep running. *)
+      let process = Jv.get Jv.global "process" in
+      Jv.set Jv.global "process" Jv.undefined;
+      (match Eio_brr.start (fun () -> failwith "boom") with
+      | () -> print "start returned"
+      | exception ex -> print "start raised: %s" (Printexc.to_string ex));
+      Eio_brr.G.set_timeout ~ms:10;
+      Jv.set Jv.global "process" process;
+      print "still running")
 
 let () = Eio_brr.start main

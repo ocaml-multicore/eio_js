@@ -195,7 +195,18 @@ let main () =
       dispatch ();
       Eio_js.sleep 0.01;
       c.cancel ();
-      print "seq_loop cancelled cleanly")
+      print "seq_loop cancelled cleanly");
+  test "uncaught exception without exit" (fun () ->
+      (* As in a browser: no [process.exit] (nor [quit]). The exception
+         is reported on stderr, and the other fibers keep running. *)
+      let process = Js.Unsafe.global##.process in
+      Js.Unsafe.global##.process := Js.undefined;
+      (match Eio_js.start (fun () -> failwith "boom") with
+      | () -> print "start returned"
+      | exception ex -> print "start raised: %s" (Printexc.to_string ex));
+      Eio_js.sleep 0.01;
+      Js.Unsafe.global##.process := process;
+      print "still running")
 
 (* Several schedulers started from JavaScript callbacks, as a Worker
    would do for concurrent requests, sharing an Eio promise. *)
