@@ -356,3 +356,46 @@ Exception: Stdlib.Exit.
 +caught: Failure("during setup")
 - : unit = ()
 ```
+
+If ringing a doorbell raises an exception, the exception is reported
+and the woken group falls back to running in the waker's turn:
+
+```ocaml
+# Eio_js_backend.set_wakeup (fun _ -> fun () -> failwith "ring failed");;
+- : unit = ()
+# let p, r = Promise.create ();;
+val p : '_weak13 Promise.t = <abstr>
+val r : '_weak13 Promise.u = <abstr>
+# start (fun () -> traceln "A got %s" (Promise.await p));;
+- : unit = ()
+# start (fun () -> Promise.resolve r "fallback"; traceln "B continues");;
+Exception: Failure("ring failed").
++B continues
++A got fallback
+- : unit = ()
+```
+
+When the uncaught exception handler raises with a wakeup hook installed,
+remaining groups are resumed via their doorbells instead of being
+stranded in [pending]:
+
+```ocaml
+# Eio_js_backend.set_wakeup (fun resume ->
+      fun () -> traceln "(ring)"; Queue.push resume doorbells);;
+- : unit = ()
+# Eio_js_backend.set_uncaught_exception_handler (fun exn _ -> raise exn);;
+- : unit = ()
+# let b () = traceln "B still runs";;
+val b : unit -> unit = <fun>
+# start (fun () ->
+    start b;
+    failwith "boom");;
++(ring)
+Exception: Failure "boom".
+# Eio_js_backend.set_uncaught_exception_handler
+    (fun exn _ -> Format.eprintf "@[Exception:@ %s.@]@." (Printexc.to_string exn));;
+- : unit = ()
+# event_loop ();;
++B still runs
+- : unit = ()
+```

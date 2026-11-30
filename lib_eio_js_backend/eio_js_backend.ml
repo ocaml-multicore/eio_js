@@ -203,14 +203,36 @@ end = struct
     match next () with
     | Suspend -> ()
     | exception exn ->
-        (* Leave the scheduler in a usable state. The remaining groups
-           are run at the next turn. *)
+        (* Leave the scheduler in a usable state. Prepare doorbells if in
+           an own turn, and resume remaining groups via their doorbells
+           when available (falling back to [pending]). *)
         let bt = Printexc.get_raw_backtrace () in
+        let defer g' ~own =
+          let has_work = not (Run_queue.is_empty g'.queue) in
+          if
+            (g'.live > 0 || has_work) && Option.is_none g'.doorbell && own
+            && not g'.rung
+          then (try g'.doorbell <- make_doorbell g' with _ -> ());
+          if has_work && not g'.rung then
+            match g'.doorbell with
+            | Some d when not g'.queued -> (
+                g'.doorbell <- None;
+                try ring g' d ~fallback:(fun () -> queue g' ~own:false)
+                with _ -> queue g' ~own:false)
+            | _ -> queue g' ~own:false
+        in
+        let waiting = ref [] in
+        while not (Queue.is_empty pending) do
+          let g', own = Queue.pop pending in
+          g'.queued <- false;
+          waiting := (g', own) :: !waiting
+        done;
         (match !current with
         | Some g' ->
             current := None;
-            if not (Run_queue.is_empty g'.queue) then queue g' ~own:false
+            defer g' ~own:!own_turn
         | None -> ());
+        List.iter (fun (g', own) -> defer g' ~own) (List.rev !waiting);
         Printexc.raise_with_backtrace exn bt
 
   and next () =
