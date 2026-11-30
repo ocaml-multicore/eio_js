@@ -47,6 +47,19 @@ let main () =
       print "first: %s" r;
       set "late";
       Eio_brr.G.set_timeout ~ms:10);
+  test "Eio_fut.await_exn abort on cancel" (fun () ->
+      let fut, set = Fut.create () in
+      let r =
+        Fiber.first
+          (fun () ->
+            Eio_fut.await_exn ~abort:(fun () -> print "aborted") fut)
+          (fun () ->
+            Eio_brr.G.set_timeout ~ms:10;
+            "timeout")
+      in
+      print "first: %s" r;
+      set (Ok "late");
+      Eio_brr.G.set_timeout ~ms:10);
   test "Eio_fut.make resolves" (fun () ->
       Switch.run @@ fun sw ->
       let fut =

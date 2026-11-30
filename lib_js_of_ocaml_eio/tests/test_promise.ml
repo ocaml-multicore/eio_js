@@ -33,6 +33,40 @@ let await_result p =
   | v -> print "resolved: %s" v
   | exception Eio_promise.Rejected e -> print "rejected: %s" (describe_error e)
 
+(* An event target that counts calls to [removeEventListener]. *)
+let new_event_target () =
+  let event_target_constr : (unit -> Dom_html.eventTarget Js.t) Js.constr =
+    Js.Unsafe.global##._EventTarget
+  in
+  let target = new%js event_target_constr () in
+  let counter =
+    Js.Unsafe.fun_call
+      (Js.Unsafe.js_expr
+         {|(function (t) {
+             var n = { count: 0 };
+             var remove = t.removeEventListener;
+             t.removeEventListener = function () {
+               n.count++;
+               return remove.apply(t, arguments);
+             };
+             return n;
+           })|})
+      [| Js.Unsafe.inject target |]
+  in
+  let removed () =
+    int_of_float (Js.to_float (Js.Unsafe.get counter "count" : Js.number_t))
+  in
+  (target, removed)
+
+let dispatch target name =
+  let event_constr : (Js.js_string Js.t -> Dom_html.event Js.t) Js.constr =
+    Js.Unsafe.global##._Event
+  in
+  ignore
+    (Js.Unsafe.meth_call target "dispatchEvent"
+       [| Js.Unsafe.inject (new%js event_constr (Js.string name)) |]
+      : bool Js.t)
+
 let main () =
   test "await resolved" (fun () -> await_result (Promise.resolve "a"));
   test "await rejected" (fun () ->
@@ -196,6 +230,57 @@ let main () =
       Eio_js.sleep 0.01;
       c.cancel ();
       print "seq_loop cancelled cleanly");
+  test "Js_events.make_event removes its listener" (fun () ->
+      let target, removed = new_event_target () in
+      let ev_typ = Dom.Event.make "ping" in
+      let r =
+        Fiber.first
+          (fun () ->
+            ignore (Eio_js_events.make_event ev_typ target : Dom_html.event Js.t);
+            "event")
+          (fun () ->
+            Fiber.yield ();
+            dispatch target "ping";
+            Eio_js.sleep 0.01;
+            "not dispatched")
+      in
+      print "first: %s (removed: %d)" r (removed ());
+      let r =
+        Fiber.first
+          (fun () ->
+            ignore (Eio_js_events.make_event ev_typ target : Dom_html.event Js.t);
+            "event")
+          (fun () ->
+            Eio_js.sleep 0.01;
+            "cancelled")
+      in
+      print "first: %s (removed: %d)" r (removed ()));
+  test "Js_events.async_loop runs handlers concurrently" (fun () ->
+      let target, removed = new_event_target () in
+      let ev_typ = Dom.Event.make "ping" in
+      Switch.run @@ fun sw ->
+      let count = ref 0 in
+      let release, set_release = Eio.Promise.create () in
+      let c =
+        Eio_js_events.async_loop ~sw
+          (Eio_js_events.make_event ev_typ)
+          target
+          (fun _ _ ->
+            incr count;
+            let i = !count in
+            print "handler %d starts" i;
+            Eio.Promise.await release;
+            print "handler %d ends" i)
+      in
+      dispatch target "ping";
+      Eio_js.yield ();
+      dispatch target "ping";
+      Eio_js.yield ();
+      c.cancel ();
+      Eio_js.yield ();
+      dispatch target "ping";
+      print "cancelled (handlers started: %d, removed: %d)" !count (removed ());
+      Eio.Promise.resolve set_release ());
   test "uncaught exception without exit" (fun () ->
       (* As in a browser: no [process.exit] (nor [quit]). The exception
          is reported on stderr, and the other fibers keep running. *)

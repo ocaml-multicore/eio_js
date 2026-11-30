@@ -5,6 +5,9 @@ error: boom
 * Eio_fut.await abort on cancel
 aborted
 first: timeout
+* Eio_fut.await_exn abort on cancel
+aborted
+first: timeout
 * Eio_fut.make resolves
 got: b
 * Eio_fut.make on finished switch raises

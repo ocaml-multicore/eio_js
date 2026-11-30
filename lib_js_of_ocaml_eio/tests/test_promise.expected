@@ -41,6 +41,15 @@ all: x,y
 * Js_events seq_loop double cancel and cancel_handler
 ping received
 seq_loop cancelled cleanly
+* Js_events.make_event removes its listener
+first: event (removed: 1)
+first: cancelled (removed: 2)
+* Js_events.async_loop runs handlers concurrently
+handler 1 starts
+handler 2 starts
+cancelled (handlers started: 2, removed: 3)
+handler 1 ends
+handler 2 ends
 * uncaught exception without exit
 start returned
 still running
