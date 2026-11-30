@@ -113,33 +113,6 @@ val async_loop :
     handlers.
 *)
 
-(*
-val buffered_loop :
-     (?use_capture:bool -> ?passive:bool -> 'target -> 'event)
-  -> ?cancel_handler:bool
-  -> ?cancel_queue:bool
-  -> ?use_capture:bool
-  -> ?passive:bool
-  -> 'target
-  -> ('event -> unit Lwt.t -> unit Lwt.t)
-  -> unit
-(** [buffered_loop] is similar to [seq_loop], but any event that
-    occurs during an execution of the handler is queued instead of
-    being ignored.
-
-    No event is thus missed, but there can be a non predictable delay
-    between its trigger and its treatment. It is thus a good idea to
-    use this loop with handlers whose running time is short, so the
-    memorized event still makes sense when the handler is eventually
-    executed. It is also up to the programmer to ensure that event
-    handlers terminate so the queue will eventually be emptied.
-
-    By default, cancelling the loop will not cancel the (potential)
-    currently running handler, but any other queued event will be
-    dropped. This behaviour can be customized using the two optional
-    parameters [cancel_handler] and [cancel_queue].
-*)
-*)
 val async : sw:Eio.Switch.t -> (unit -> unit) -> unit
 (** [async ~sw f] runs [f] in a new fiber attached to [sw], after
     yielding.

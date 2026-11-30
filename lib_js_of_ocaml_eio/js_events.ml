@@ -119,55 +119,6 @@ let async_loop ~sw evh ?use_capture ?passive target handler =
   Eio.Fiber.fork ~sw aux;
   cancel
 
-(*
-let buffered_loop
-    evh
-    ?(cancel_handler = false)
-    ?(cancel_queue = true)
-    ?use_capture
-    ?passive
-    target
-    handler =
-  let cancelled = ref false in
-  let queue = ref [] in
-  let cur = ref (Lwt.fail (Failure "Lwt_js_event")) in
-  let cur_handler = ref (Lwt.return ()) in
-  let lt, _lw = Lwt.task () in
-  let spawn = Lwt_condition.create () in
-  Lwt.on_cancel lt (fun () ->
-      Lwt.cancel !cur;
-      if cancel_handler then Lwt.cancel !cur_handler;
-      if cancel_queue then queue := [];
-      cancelled := true);
-  let rec spawner () =
-    if not !cancelled
-    then (
-      let t = evh ?use_capture ?passive target in
-      cur := t;
-      t
-      >>= fun e ->
-      queue := e :: !queue;
-      Lwt_condition.signal spawn ();
-      spawner ())
-    else Lwt.return ()
-  in
-  let rec runner () =
-    cur_handler := Lwt.return ();
-    if not !cancelled
-    then (
-      match !queue with
-      | [] -> Lwt_condition.wait spawn >>= runner
-      | e :: tl ->
-          queue := tl;
-          cur_handler := with_error_log (handler e) lt;
-          !cur_handler >>= runner)
-    else Lwt.return ()
-  in
-  Lwt.async (catch_cancel spawner);
-  Lwt.async runner;
-  lt
-*)
-
 let func_limited_loop ~sw event limited_func ?use_capture ?passive target
     handler =
   let count = ref 0 in
