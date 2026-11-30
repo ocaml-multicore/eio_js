@@ -47,13 +47,26 @@ module Run_queue : sig
 
   val is_empty : 'a t -> bool
 end = struct
-  type 'a t = 'a Lwt_dllist.t
+  type 'a t = { mutable front : 'a list; mutable back : 'a list }
 
-  let create () = Lwt_dllist.create ()
-  let push q v = ignore (Lwt_dllist.add_r v q : 'a Lwt_dllist.node)
-  let push_head q v = ignore (Lwt_dllist.add_l v q : 'a Lwt_dllist.node)
-  let pop q = Lwt_dllist.take_opt_l q
-  let is_empty q = Lwt_dllist.is_empty q
+  let create () = { front = []; back = [] }
+  let push q v = q.back <- v :: q.back
+  let push_head q v = q.front <- v :: q.front
+
+  let pop q =
+    match q.front with
+    | v :: tl ->
+        q.front <- tl;
+        Some v
+    | [] -> (
+        match List.rev q.back with
+        | [] -> None
+        | v :: tl ->
+            q.front <- tl;
+            q.back <- [];
+            Some v)
+
+  let is_empty q = q.front = [] && q.back = []
 end
 
 type suspend = Suspend
@@ -379,6 +392,7 @@ let start main =
   let group = Scheduler.new_group () in
   let rec fork ~new_fiber:fiber fn =
     group.live <- group.live + 1;
+    Trace.fiber (Fiber_context.tid fiber);
     Effect.Deep.match_with fn ()
       {
         retc =
