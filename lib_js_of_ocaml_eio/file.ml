@@ -27,18 +27,24 @@ open File
 
 let read_with_filereader (fileReader : fileReader t constr) kind file =
   Eio_js_backend.await
-    ~setup:(fun ~resolve ~reject:_ ->
+    ~setup:(fun ~resolve ~reject ->
       let reader = new%js fileReader in
-      reader##.onloadend :=
+      reader##.onload :=
         handler (fun _ ->
-            if reader##.readyState == DONE then
-              resolve
-                (match Opt.to_option (CoerceTo.string reader##.result) with
-                | None ->
-                    assert false (* can't happen: called with good readAs_ *)
-                | Some s -> s)
-            else ();
-            (* CCC TODO: handle errors *)
+            (match Opt.to_option (CoerceTo.string reader##.result) with
+            | None ->
+                reject (Failure "FileReader: unexpected non-string result")
+            | Some s -> resolve s);
+            Js._false);
+      reader##.onerror :=
+        handler (fun _ ->
+            let err = reader##.error in
+            let exn =
+              if Js.instanceof err Js.error_constr then
+                Js.Js_error.Exn (Js.Js_error.of_error (Obj.magic err))
+              else Failure "FileReader error"
+            in
+            reject exn;
             Js._false);
       (match kind with
       | `BinaryString -> reader##readAsBinaryString file
@@ -46,7 +52,10 @@ let read_with_filereader (fileReader : fileReader t constr) kind file =
       | `Text_withEncoding e -> reader##readAsText_withEncoding file e
       | `DataURL -> reader##readAsDataURL file);
       reader)
-    ~cancel:(fun reader -> reader##abort)
+    ~cancel:(fun reader ->
+      reader##.onload := Dom.no_handler;
+      reader##.onerror := Dom.no_handler;
+      reader##abort)
 
 let reader kind file = read_with_filereader fileReader kind file
 let readAsBinaryString file = reader `BinaryString file
