@@ -9,7 +9,11 @@ module Blob = struct
 end
 
 module Ev = struct
-  let next ?capture typ target = Eio_fut.await (Brr.Ev.next ?capture typ target)
+  let next ?capture typ target =
+    let opts = Brr.Ev.listen_opts ?capture ~once:true () in
+    Eio_js_backend.await
+      ~setup:(fun ~resolve ~reject:_ -> Brr.Ev.listen ~opts typ resolve target)
+      ~cancel:Brr.Ev.unlisten
 
   module Data_transfer = struct
     module Item = struct
