@@ -40,36 +40,42 @@ module Fetch : sig
     (** [array_buffer ?abort b]
         {{:https://developer.mozilla.org/en-US/docs/Web/API/Body/arrayBuffer}
         reads} [b] into an array buffer. If the fiber is cancelled,
-        the optional controller [abort] is used to cancel the fetch
-        operation. *)
+        the optional controller [abort] is aborted. This only cancels
+        the operation if the signal of [abort] was passed to the request
+        that produced [b] (see the example after {!request}). *)
 
     val blob : ?abort:Brr.Abort.t -> Brr_io.Fetch.Body.t -> Brr.Blob.t
     (** [blob ?abort b]
         {{:https://developer.mozilla.org/en-US/docs/Web/API/Body/blob}
-        reads} [b] as a blob. If the fiber is cancelled, the optional
-        controller [abort] is used to cancel the fetch operation. *)
+        reads} [b] as a blob. If the fiber is cancelled,
+        the optional controller [abort] is aborted. This only cancels
+        the operation if the signal of [abort] was passed to the request
+        that produced [b] (see the example after {!request}). *)
 
     val form_data :
       ?abort:Brr.Abort.t -> Brr_io.Fetch.Body.t -> Brr_io.Form.Data.t
     (** [form_data ?abort b]
         {{:https://developer.mozilla.org/en-US/docs/Web/API/Body/formData}
-        reads} [b] as form data. If the fiber is cancelled, the
-        optional controller [abort] is used to cancel the fetch
-        operation. *)
+        reads} [b] as form data. If the fiber is cancelled,
+        the optional controller [abort] is aborted. This only cancels
+        the operation if the signal of [abort] was passed to the request
+        that produced [b] (see the example after {!request}). *)
 
     val json : ?abort:Brr.Abort.t -> Brr_io.Fetch.Body.t -> Brr.Json.t
     (** [json ?abort b]
         {{:https://developer.mozilla.org/en-US/docs/Web/API/Body/json}
-        reads} [b] and parses it as JSON data. If the fiber is
-        cancelled, the optional controller [abort] is used to cancel
-        the fetch operation. *)
+        reads} [b] and parses it as JSON data. If the fiber is cancelled,
+        the optional controller [abort] is aborted. This only cancels
+        the operation if the signal of [abort] was passed to the request
+        that produced [b] (see the example after {!request}). *)
 
     val text : ?abort:Brr.Abort.t -> Brr_io.Fetch.Body.t -> Jstr.t
     (** [text ?abort b]
         {{:https://developer.mozilla.org/en-US/docs/Web/API/Body/text}reads}
-        [b] and UTF-8 decodes it to a string. If the fiber is
-            cancelled, the optional controller [abort] is used to cancel
-            the fetch operation. *)
+        [b] and UTF-8 decodes it to a string. If the fiber is cancelled,
+        the optional controller [abort] is aborted. This only cancels
+        the operation if the signal of [abort] was passed to the request
+        that produced [b] (see the example after {!request}). *)
   end
 
   (** Fetch caches. *)
@@ -177,15 +183,18 @@ module Fetch : sig
   (** [url ?abort ~init u]
         {{:https://developer.mozilla.org/en-US/docs/Web/API/WindowOrWorkerGlobalScope/fetch}fetches}
         URL [u] with the [init] request object. If the fiber is
-        cancelled, the optional controller [abort] is used to cancel
-        the fetch operation. *)
+        cancelled, the optional controller [abort] is aborted. This
+        only cancels the fetch operation if the signal of [abort] is
+        passed in [init] ([Brr_io.Fetch.Request.init ~signal]); [url]
+        does not add it. *)
 
   val request :
     ?abort:Brr.Abort.t -> Brr_io.Fetch.Request.t -> Brr_io.Fetch.Response.t
   (** [request ?abort r]
           {{:https://developer.mozilla.org/en-US/docs/Web/API/WindowOrWorkerGlobalScope/fetch}fetches}
           request [r]. If the fiber is cancelled, the optional
-          controller [abort] is used to cancel the fetch operation. *)
+          controller [abort] is aborted. This only cancels the fetch
+          operation if [r] was created with the signal of [abort]. *)
 
   (**
      Here is an example of how to use this API:
