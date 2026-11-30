@@ -7,6 +7,20 @@ The following packages are provided:
 
 You can use `Eio_brr.start` or `Js_of_ocaml_eio.Eio_js.start` to execute a function asynchronously in a context where Eio operations can be performed.
 
+Programs must be compiled with support for effect handlers:
+- with `js_of_ocaml`, pass `--effects=cps` or `--effects=double-translation`;
+- with `wasm_of_ocaml`, pass `--effects=cps` (or `--effects=double-translation`, with versions that support it). The default, `--effects=jspi`, is not supported: JSPI cannot resume a fiber from a JavaScript callback.
+
+For instance, with dune (the `wasm` mode needs `(lang dune 3.17)`):
+```dune
+(executable
+ (name main)
+ (modes js wasm)
+ (js_of_ocaml (flags --effects=cps))
+ (wasm_of_ocaml (flags --effects=cps))
+ (libraries eio_brr))
+```
+
 Here is a short example using `Eio_brr`.
 ```ocaml
 let counter = get_element "counter" in
