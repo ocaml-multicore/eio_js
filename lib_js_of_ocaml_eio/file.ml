@@ -46,6 +46,13 @@ let read_with_filereader (fileReader : fileReader t constr) kind file =
             in
             reject exn;
             Js._false);
+      (* The reader is not exposed, so only [cancel] below aborts it.
+         Still, do not leave the fiber suspended forever if the read is
+         aborted otherwise. *)
+      reader##.onabort :=
+        handler (fun _ ->
+            reject (Failure "FileReader: aborted");
+            Js._false);
       (match kind with
       | `BinaryString -> reader##readAsBinaryString file
       | `Text -> reader##readAsText file
@@ -55,6 +62,7 @@ let read_with_filereader (fileReader : fileReader t constr) kind file =
     ~cancel:(fun reader ->
       reader##.onload := Dom.no_handler;
       reader##.onerror := Dom.no_handler;
+      reader##.onabort := Dom.no_handler;
       reader##abort)
 
 let reader kind file = read_with_filereader fileReader kind file
