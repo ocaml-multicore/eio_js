@@ -210,13 +210,22 @@ let perform_raw ?(headers = []) ?content_type ?(get_args = [])
       let do_check_headers =
         let st = ref `Not_yet in
         fun () ->
-          if !st = `Not_yet then
-            if check_headers req##.status headers then st := `Passed
-            else (
-              reject (Wrong_headers (req##.status, headers));
-              st := `Failed;
-              req##abort);
-          !st <> `Failed
+          if !st = `Not_yet then begin
+            let status = req##.status in
+            match check_headers status headers with
+            | true -> st := `Passed
+            | false ->
+                st := `Failed;
+                req##.onreadystatechange := Js.wrap_callback ignore;
+                req##abort;
+                reject (Wrong_headers (status, headers))
+            | exception exn ->
+                st := `Failed;
+                req##.onreadystatechange := Js.wrap_callback ignore;
+                req##abort;
+                reject exn
+          end;
+          !st = `Passed
       in
       req##.onreadystatechange :=
         Js.wrap_callback (fun _ ->
@@ -261,7 +270,9 @@ let perform_raw ?(headers = []) ?content_type ?(get_args = [])
       | Some (`String s) -> req##send (Js.some (Js.string s))
       | Some (`Blob b) -> req##send_blob b);
       req)
-    ~cancel:(fun req -> req##abort)
+    ~cancel:(fun req ->
+      req##.onreadystatechange := Js.wrap_callback ignore;
+      req##abort)
 
 let perform_raw_url ?(headers = []) ?content_type ?(get_args = [])
     ?check_headers ?progress ?upload_progress ?contents ?override_mime_type
