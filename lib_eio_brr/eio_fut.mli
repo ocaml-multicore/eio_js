@@ -13,7 +13,12 @@ val make : sw:Eio.Switch.t -> (unit -> 'a) -> 'a Fut.t
 (** [make ~sw fn] runs [fn] in a new fiber (attached to [sw]) and
     returns a future whose value is the return value of the
     function. Raises immediately via [Eio.Switch.check] if [sw] is
-    already cancelled or finished. *)
+    already cancelled or finished.
+
+    If [fn] raises an exception (including when its fiber is
+    cancelled), [sw] fails and the future is never determined: code
+    waiting on it waits forever. Use {!make_exn} when the future may
+    be awaited from JavaScript, so that failures are reported. *)
 
 val make_exn : sw:Eio.Switch.t -> (unit -> 'a) -> 'a Fut.or_error
 (** [make_exn ~sw fn] runs [fn] in a new fiber (attached to [sw]) and

@@ -9,6 +9,9 @@ first: timeout
 got: b
 * Eio_fut.make on finished switch raises
 raised Invalid_argument: Switch finished!
+* Eio_fut.make fails the switch and never determines the future
+switch failed with: make fail
+determined: false
 * Eio_fut.make_exn resolves
 ok: c
 * Eio_fut.make_exn catches Jv.Error

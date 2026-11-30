@@ -60,6 +60,18 @@ let main () =
       match Eio_fut.make ~sw (fun () -> "never") with
       | _ -> print "unexpected ok"
       | exception Invalid_argument msg -> print "raised Invalid_argument: %s" msg);
+  test "Eio_fut.make fails the switch and never determines the future"
+    (fun () ->
+      let determined = ref false in
+      (match
+         Switch.run @@ fun sw ->
+         let fut = Eio_fut.make ~sw (fun () -> failwith "make fail") in
+         Fut.await fut (fun _ -> determined := true)
+       with
+      | () -> print "unexpected ok"
+      | exception Failure msg -> print "switch failed with: %s" msg);
+      Eio_brr.G.set_timeout ~ms:10;
+      print "determined: %b" !determined);
   test "Eio_fut.make_exn resolves" (fun () ->
       Switch.run @@ fun sw ->
       let fut =
