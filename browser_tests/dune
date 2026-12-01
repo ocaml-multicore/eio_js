@@ -1,0 +1,84 @@
+; Tests run in a headless browser (Chrome or Chromium), compiled to
+; JavaScript and to Wasm (see run.js). They are not part of [runtest],
+; since they need a browser: run them with
+;   dune build @browser_tests/runtest-browser
+
+(executable
+ (name test_jsoo)
+ (modules test_jsoo)
+ (modes byte)
+ (libraries js_of_ocaml-eio)
+ (preprocess
+  (pps js_of_ocaml-ppx)))
+
+(executable
+ (name test_brr)
+ (modules test_brr)
+ (modes byte)
+ (libraries eio_brr))
+
+(rule
+ (alias runtest-browser)
+ (package js_of_ocaml-eio)
+ (enabled_if %{bin-available:node})
+ (deps test_jsoo.bc run.js hello.txt)
+ (action
+  (progn
+   (run js_of_ocaml --effects=cps test_jsoo.bc -o test_jsoo_js.js)
+   (with-stdout-to
+    test_jsoo_js.out
+    (with-stderr-to
+     test_jsoo_js.err
+     (run node run.js test_jsoo_js.js)))
+   (diff test_jsoo.expected test_jsoo_js.out)
+   (diff test_jsoo.stderr.expected test_jsoo_js.err))))
+
+(rule
+ (alias runtest-browser)
+ (package js_of_ocaml-eio)
+ (enabled_if
+  (and %{bin-available:node} %{bin-available:wasm_of_ocaml}))
+ (deps test_jsoo.bc run.js hello.txt)
+ (action
+  (progn
+   (run wasm_of_ocaml --effects=cps test_jsoo.bc -o test_jsoo_wasm.js)
+   (with-stdout-to
+    test_jsoo_wasm.out
+    (with-stderr-to
+     test_jsoo_wasm.err
+     (run node run.js test_jsoo_wasm.js)))
+   (diff test_jsoo.expected test_jsoo_wasm.out)
+   (diff test_jsoo.stderr.expected test_jsoo_wasm.err))))
+
+(rule
+ (alias runtest-browser)
+ (package eio_brr)
+ (enabled_if %{bin-available:node})
+ (deps test_brr.bc run.js hello.txt)
+ (action
+  (progn
+   (run js_of_ocaml --effects=cps test_brr.bc -o test_brr_js.js)
+   (with-stdout-to
+    test_brr_js.out
+    (with-stderr-to
+     test_brr_js.err
+     (run node run.js test_brr_js.js)))
+   (diff test_brr.expected test_brr_js.out)
+   (diff test_brr.stderr.expected test_brr_js.err))))
+
+(rule
+ (alias runtest-browser)
+ (package eio_brr)
+ (enabled_if
+  (and %{bin-available:node} %{bin-available:wasm_of_ocaml}))
+ (deps test_brr.bc run.js hello.txt)
+ (action
+  (progn
+   (run wasm_of_ocaml --effects=cps test_brr.bc -o test_brr_wasm.js)
+   (with-stdout-to
+    test_brr_wasm.out
+    (with-stderr-to
+     test_brr_wasm.err
+     (run node run.js test_brr_wasm.js)))
+   (diff test_brr.expected test_brr_wasm.out)
+   (diff test_brr.stderr.expected test_brr_wasm.err))))

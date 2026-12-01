@@ -1,0 +1,15 @@
+* G.request_animation_frame
+frame: true
+* G.request_animation_frame cancelled
+first: other
+* Ev.next on a button
+clicked
+* Fetch.url
+status: 200, text: hello
+* Fetch.url cancelled, with the signal
+first: timeout
+server saw the request aborted: true
+* Blob.text
+text: hello
+* uncaught exception without exit
+still running

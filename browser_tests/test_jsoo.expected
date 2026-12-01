@@ -1,0 +1,28 @@
+* domContentLoaded
+document parsed: true
+* request_animation_frame
+frame
+* request_animation_frame cancelled
+first: other
+* Js_events.click on a button
+clicked
+* File.readAsText
+text: hello
+* File.readAsDataURL
+data URL: data:text/plain;base64,aGVsbG8=
+* File.readAsText cancelled
+first: cancelled
+no late callback
+* XmlHttpRequest.get
+code: 200, content: hello
+* XmlHttpRequest.get missing file
+code: 404
+* XmlHttpRequest check_headers
+Wrong_headers 200
+* XmlHttpRequest cancelled
+first: timeout
+server saw the request aborted: true
+* Eio_promise.await on a fetch
+status: 200
+* uncaught exception without exit
+still running
