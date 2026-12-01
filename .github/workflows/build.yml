@@ -1,0 +1,61 @@
+name: build
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  schedule:
+    # Catch breakage from new releases of the dependencies
+    - cron: 0 1 * * MON
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        ocaml-compiler:
+          - "5.4"
+          - "5.5"
+
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout tree
+        uses: actions/checkout@v7
+
+      # The tests are run with node, compiled to JavaScript and to Wasm
+      - name: Set-up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - name: Set-up OCaml
+        uses: ocaml/setup-ocaml@v3
+        with:
+          ocaml-compiler: ${{ matrix.ocaml-compiler }}
+
+      # Needed by wasm_of_ocaml
+      - name: Set-up Binaryen
+        uses: Aandreba/setup-binaryen@v1.0.0
+        with:
+          token: ${{ github.token }}
+
+      - run: opam install . --deps-only --with-test
+
+      # Not a dependency: the Wasm tests are skipped when it is missing
+      - run: opam install wasm_of_ocaml-compiler
+
+      # Libraries and examples
+      - run: opam exec -- dune build @all
+
+      - run: opam exec -- dune runtest
+
+      - name: Check that the opam files are up to date with dune-project
+        run: git diff --exit-code
+
+      - run: opam lint
