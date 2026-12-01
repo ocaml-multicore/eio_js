@@ -59,3 +59,18 @@ jobs:
         run: git diff --exit-code
 
       - run: opam lint
+
+  lint-fmt:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout tree
+        uses: actions/checkout@v7
+
+      - name: Set-up OCaml
+        uses: ocaml/setup-ocaml@v3
+        with:
+          ocaml-compiler: "5.4"
+
+      # Uses the version of ocamlformat given in .ocamlformat
+      - uses: ocaml/setup-ocaml/lint-fmt@v3
