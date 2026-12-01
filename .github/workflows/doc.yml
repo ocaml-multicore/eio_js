@@ -1,0 +1,43 @@
+name: doc
+
+# Publishes the API documentation to the gh-pages branch, which GitHub Pages
+# serves at https://ocaml-multicore.github.io/eio_js/ (the documentation URL
+# in dune-project). Pages must be set to deploy from the gh-pages branch in
+# the settings of the repository.
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  doc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout tree
+        uses: actions/checkout@v7
+
+      - name: Set-up OCaml
+        uses: ocaml/setup-ocaml@v3
+        with:
+          ocaml-compiler: "5.4"
+
+      - run: opam install . --deps-only --with-doc
+
+      - run: opam exec -- dune build @doc
+
+      - name: Deploy to gh-pages
+        uses: JamesIves/github-pages-deploy-action@v4
+        with:
+          branch: gh-pages
+          folder: _build/default/_doc/_html
