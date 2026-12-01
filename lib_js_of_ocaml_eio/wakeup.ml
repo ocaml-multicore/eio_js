@@ -18,9 +18,9 @@ let make resume =
   fun () -> !ring ()
 
 (* Whether [exit] can exit the program, following the checks of the
-   js_of_ocaml and wasm_of_ocaml runtimes. Otherwise (in a browser),
-   [exit] raises an exception that cannot be caught under Wasm, which
-   leaves the scheduler unusable. *)
+   js_of_ocaml and wasm_of_ocaml runtimes (conservatively, for Wasm).
+   Otherwise (in a browser), [exit] raises an exception that cannot be
+   caught under Wasm, which leaves the scheduler unusable. *)
 let exit_available () =
   let rec find o path =
     match path with
@@ -34,12 +34,15 @@ let exit_available () =
     | Some f -> Js.to_string (Js.typeof f) = "function"
     | None -> false
   in
-  is_function [ "quit" ]
-  ||
   match Sys.backend_type with
   | Other "wasm_of_ocaml" ->
+      (* Released Wasm runtimes (up to 6.5) only exit under Node.js; later
+         ones also use [quit]. *)
       Option.is_some (find Js.Unsafe.global [ "process"; "versions"; "node" ])
-  | _ -> is_function [ "process"; "exit" ] || is_function [ "std"; "exit" ]
+  | _ ->
+      is_function [ "quit" ]
+      || is_function [ "process"; "exit" ]
+      || is_function [ "std"; "exit" ]
 
 let uncaught_exception_handler exn bt =
   Printexc.default_uncaught_exception_handler exn bt;

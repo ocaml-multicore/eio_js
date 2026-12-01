@@ -9,21 +9,24 @@ let make resume =
   fun () -> set ()
 
 (* Whether [exit] can exit the program, following the checks of the
-   js_of_ocaml and wasm_of_ocaml runtimes. Otherwise (in a browser),
-   [exit] raises an exception that cannot be caught under Wasm, which
-   leaves the scheduler unusable. *)
+   js_of_ocaml and wasm_of_ocaml runtimes (conservatively, for Wasm).
+   Otherwise (in a browser), [exit] raises an exception that cannot be
+   caught under Wasm, which leaves the scheduler unusable. *)
 let exit_available () =
   let is_function path =
     match Jv.find_path Jv.global path with
     | Some f -> Jstr.equal (Jv.typeof f) (Jstr.v "function")
     | None -> false
   in
-  is_function [ "quit" ]
-  ||
   match Sys.backend_type with
   | Other "wasm_of_ocaml" ->
+      (* Released Wasm runtimes (up to 6.5) only exit under Node.js; later
+         ones also use [quit]. *)
       Option.is_some (Jv.find_path Jv.global [ "process"; "versions"; "node" ])
-  | _ -> is_function [ "process"; "exit" ] || is_function [ "std"; "exit" ]
+  | _ ->
+      is_function [ "quit" ]
+      || is_function [ "process"; "exit" ]
+      || is_function [ "std"; "exit" ]
 
 let uncaught_exception_handler exn bt =
   Printexc.default_uncaught_exception_handler exn bt;
