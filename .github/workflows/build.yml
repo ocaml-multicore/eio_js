@@ -116,7 +116,7 @@ jobs:
       # The version of wasm_of_ocaml must match the one of js_of_ocaml
       - run: >-
           opam install
-          "wasm_of_ocaml-compiler.$(opam show -f installed-version js_of_ocaml-compiler)"
+          "wasm_of_ocaml-compiler.$(opam show --color=never -f installed-version js_of_ocaml-compiler)"
 
       - run: opam list
 
