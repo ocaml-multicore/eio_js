@@ -16,7 +16,7 @@
 (package
  (name eio_brr)
  (synopsis "Eio support for Brr")
- (description "This package provides Eio variants of Brr functions, which returns directly instead of returning a future.")
+ (description "This package provides Eio variants of Brr functions, which return directly instead of returning a future.")
  (depends
   (eio_js_backend (= :version))
   (brr (>= 0.0.9))
