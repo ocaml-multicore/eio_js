@@ -1,8 +1,8 @@
 (** Eio backend for JavaScript environments.
 
-    You will normally not use this module directly. Instead, use
-    {!Eio_brr.start} or {!Js_of_ocaml_eio.Eio_js.start} and then use the API in
-    the {!Eio} module. *)
+    You will normally not use this module directly. Instead, use [Eio_brr.start]
+    (package [eio_brr]) or [Js_of_ocaml_eio.Eio_js.start] (package
+    [js_of_ocaml-eio]) and then use the API in the {!Eio} module. *)
 
 val start : (unit -> unit) -> unit
 (** [start fn] executes function [fn] in an environment where Eio effects can be
