@@ -59,6 +59,9 @@ jobs:
 
       - run: opam exec -- dune runtest
 
+      # In headless Chrome, preinstalled on the runners
+      - run: opam exec -- dune build @browser_tests/runtest-browser
+
       - name: Check that the opam files are up to date with dune-project
         run: git diff --exit-code
 
