@@ -1,5 +1,4 @@
 let () = Eio_brr_wakeup.install ()
-
 let start = Eio_js_backend.start
 
 module Blob = struct

@@ -4,7 +4,7 @@ module Canvas : sig
     ?encode:Brr_canvas.Canvas.image_encode ->
     Brr_canvas.Canvas.t ->
     Brr.Blob.t option
-  (** [to_blob ~encode t] is the canvas's image a blob object. [None]
-      is returned either if the canvas has no pixels or if an error
-      occurs during image serialisation. *)
+  (** [to_blob ~encode t] is the canvas's image a blob object. [None] is
+      returned either if the canvas has no pixels or if an error occurs during
+      image serialisation. *)
 end

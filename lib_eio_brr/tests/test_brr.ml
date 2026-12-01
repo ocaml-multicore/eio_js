@@ -12,7 +12,8 @@ let test name f =
 let await_or_error f =
   match Eio_fut.await_exn f with
   | v -> print "ok: %s" v
-  | exception Jv.Error e -> print "error: %s" (Jstr.to_string (Jv.Error.message e))
+  | exception Jv.Error e ->
+      print "error: %s" (Jstr.to_string (Jv.Error.message e))
 
 let new_event_target () =
   let ctor = Jv.get Jv.global "EventTarget" in
@@ -51,8 +52,7 @@ let main () =
       let fut, set = Fut.create () in
       let r =
         Fiber.first
-          (fun () ->
-            Eio_fut.await_exn ~abort:(fun () -> print "aborted") fut)
+          (fun () -> Eio_fut.await_exn ~abort:(fun () -> print "aborted") fut)
           (fun () ->
             Eio_brr.G.set_timeout ~ms:10;
             "timeout")
@@ -72,7 +72,8 @@ let main () =
       let sw = Switch.run Fun.id in
       match Eio_fut.make ~sw (fun () -> "never") with
       | _ -> print "unexpected ok"
-      | exception Invalid_argument msg -> print "raised Invalid_argument: %s" msg);
+      | exception Invalid_argument msg ->
+          print "raised Invalid_argument: %s" msg);
   test "Eio_fut.make fails the switch and never determines the future"
     (fun () ->
       let determined = ref false in

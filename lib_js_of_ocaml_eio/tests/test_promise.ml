@@ -217,9 +217,7 @@ let main () =
       Switch.run @@ fun sw ->
       let c =
         Eio_js_events.seq_loop ~sw ~cancel_handler:true
-          (Eio_js_events.make_event ev_typ)
-          target
-          (fun _ c ->
+          (Eio_js_events.make_event ev_typ) target (fun _ c ->
             print "ping received";
             c.cancel ();
             c.cancel ();
@@ -236,7 +234,8 @@ let main () =
       let r =
         Fiber.first
           (fun () ->
-            ignore (Eio_js_events.make_event ev_typ target : Dom_html.event Js.t);
+            ignore
+              (Eio_js_events.make_event ev_typ target : Dom_html.event Js.t);
             "event")
           (fun () ->
             Fiber.yield ();
@@ -248,7 +247,8 @@ let main () =
       let r =
         Fiber.first
           (fun () ->
-            ignore (Eio_js_events.make_event ev_typ target : Dom_html.event Js.t);
+            ignore
+              (Eio_js_events.make_event ev_typ target : Dom_html.event Js.t);
             "event")
           (fun () ->
             Eio_js.sleep 0.01;
@@ -262,9 +262,7 @@ let main () =
       let count = ref 0 in
       let release, set_release = Eio.Promise.create () in
       let c =
-        Eio_js_events.async_loop ~sw
-          (Eio_js_events.make_event ev_typ)
-          target
+        Eio_js_events.async_loop ~sw (Eio_js_events.make_event ev_typ) target
           (fun _ _ ->
             incr count;
             let i = !count in
@@ -368,6 +366,11 @@ let () =
       resolve ());
   ignore
     (Promise.then_
-       (fun () -> Promise.then_ (fun () -> concurrent_starts (); Promise.resolve ()) (cross_group_wakeup ()))
+       (fun () ->
+         Promise.then_
+           (fun () ->
+             concurrent_starts ();
+             Promise.resolve ())
+           (cross_group_wakeup ()))
        p
       : unit Promise.t)

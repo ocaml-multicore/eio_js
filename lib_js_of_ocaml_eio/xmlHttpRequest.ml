@@ -256,7 +256,9 @@ let perform_raw ?(headers = []) ?content_type ?(get_args = [])
       (match upload_progress with
       | Some upload_progress ->
           (* Not all implementations provide [upload]. *)
-          Optdef.iter (Optdef.return req##.upload) (fun upload ->
+          Optdef.iter
+            (Optdef.return req##.upload)
+            (fun upload ->
               upload##.onprogress :=
                 Dom.handler (fun e ->
                     upload_progress e##.loaded e##.total;

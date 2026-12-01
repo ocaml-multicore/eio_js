@@ -22,27 +22,27 @@
 
 open Js_of_ocaml
 
-(**
-   Reminder:
-   Event capturing starts with the outer most element in the DOM and
-   works inwards to the HTML element the event took place on (capture phase)
-   and then out again (bubbling phase).
+(** Reminder: Event capturing starts with the outer most element in the DOM and
+    works inwards to the HTML element the event took place on (capture phase)
+    and then out again (bubbling phase).
 
-   Examples of use:
+    Examples of use:
 
-   Waiting for a click on [elt1] before continuing:
+    Waiting for a click on [elt1] before continuing:
 
-   {[Eio_js_events.click elt1]}
+    {[
+    Eio_js_events.click elt1
+    ]}
 
-   Defining a function that waits for ESC key on an element:
+    Defining a function that waits for ESC key on an element:
 
-   {[let rec esc elt =
+    {[
+    let rec esc elt =
       let ev = keydown elt in
-      if ev##.keyCode = 27
-      then ev
-      else esc elt]}
+      if ev##.keyCode = 27 then ev else esc elt
+    ]}
 
-  {2 Create Eio fibers for events} *)
+    {2 Create Eio fibers for events} *)
 
 val make_event :
   (#Dom_html.event as 'a) Js.t Dom_html.Event.typ ->
@@ -50,17 +50,12 @@ val make_event :
   ?passive:bool ->
   #Dom_html.eventTarget Js.t ->
   'a Js.t
-(** [make_event ev target] waits for the event [ev] to happen on
-    [target] (once).
-    This operation is cancellable.
-    If you set the optional parameter [~use_capture:true],
-    the event will be caught during the capture phase,
-    otherwise it is caught during the bubbling phase
-    (default).
-    If you set the optional parameter [~passive:true],
-    the user agent will ignore [preventDefault] calls
-    inside the event callback.
-*)
+(** [make_event ev target] waits for the event [ev] to happen on [target]
+    (once). This operation is cancellable. If you set the optional parameter
+    [~use_capture:true], the event will be caught during the capture phase,
+    otherwise it is caught during the bubbling phase (default). If you set the
+    optional parameter [~passive:true], the user agent will ignore
+    [preventDefault] calls inside the event callback. *)
 
 type cancel = { cancel : unit -> unit }
 
@@ -73,28 +68,26 @@ val seq_loop :
   'target ->
   ('event -> cancel -> unit) ->
   cancel
-(** [seq_loop ~sw (make_event ev) target handler] creates a looping Eio
-    fiber that waits for the event [ev] to happen on [target], then
-    executes [handler], and starts again waiting for the event. Events
-    happening during the execution of the handler are ignored. See
-    [async_loop] for alternative semantics.
+(** [seq_loop ~sw (make_event ev) target handler] creates a looping Eio fiber
+    that waits for the event [ev] to happen on [target], then executes
+    [handler], and starts again waiting for the event. Events happening during
+    the execution of the handler are ignored. See [async_loop] for alternative
+    semantics.
 
     For example, the [clicks] function below is defined by:
 
-    [let clicks ~sw ?cancel_handler ?use_capture ?passive t =
-       seq_loop ~sw click ?cancel_handler ?use_capture ?passive t]
+    [let clicks ~sw ?cancel_handler ?use_capture ?passive t = seq_loop ~sw click
+     ?cancel_handler ?use_capture ?passive t]
 
-    The loop can be cancelled by calling the returned [cancel] function.
-    The loop and the handlers run in fibers attached to [sw]: thus,
-    [Eio.Switch.run] does not return until the loop is cancelled (or
-    [sw] fails). In order for the loop to be canceled from within the
-    handler, the handler also receives the function as its second
-    parameter.
+    The loop can be cancelled by calling the returned [cancel] function. The
+    loop and the handlers run in fibers attached to [sw]: thus, [Eio.Switch.run]
+    does not return until the loop is cancelled (or [sw] fails). In order for
+    the loop to be canceled from within the handler, the handler also receives
+    the function as its second parameter.
 
-    By default, cancelling the loop will not cancel the potential
-    currently running handler. This behaviour can be changed by
-    setting the [cancel_handler] parameter to true.
-*)
+    By default, cancelling the loop will not cancel the potential currently
+    running handler. This behaviour can be changed by setting the
+    [cancel_handler] parameter to true. *)
 
 val async_loop :
   sw:Eio.Switch.t ->
@@ -104,24 +97,20 @@ val async_loop :
   'target ->
   ('event -> cancel -> unit) ->
   cancel
-(** [async_loop] is similar to [seq_loop], but each handler runs
-    independently. No event is thus missed, but since several
-    instances of the handler can be run concurrently, it is up to the
-    programmer to ensure that they interact correctly.
+(** [async_loop] is similar to [seq_loop], but each handler runs independently.
+    No event is thus missed, but since several instances of the handler can be
+    run concurrently, it is up to the programmer to ensure that they interact
+    correctly.
 
     Cancelling the loop will not cancel the potential currently running
-    handlers.
-*)
+    handlers. *)
 
 val async : sw:Eio.Switch.t -> (unit -> unit) -> unit
-(** [async ~sw f] runs [f] in a new fiber attached to [sw], after
-    yielding.
-    It is implemented by forking a fiber that immediately calls [Eio_js.yield].
-    This is useful if you want to create a new event listener
-    when you are inside an event handler.
-    This avoids the current event to be caught by the new event handler
-    (if it propagates).
-*)
+(** [async ~sw f] runs [f] in a new fiber attached to [sw], after yielding. It
+    is implemented by forking a fiber that immediately calls [Eio_js.yield].
+    This is useful if you want to create a new event listener when you are
+    inside an event handler. This avoids the current event to be caught by the
+    new event handler (if it propagates). *)
 
 val func_limited_loop :
   sw:Eio.Switch.t ->
@@ -133,9 +122,9 @@ val func_limited_loop :
   ('b -> cancel -> unit) ->
   cancel
 (** [func_limited_loop ~sw event delay_fun target handler] behaves like
-    [async_loop ~sw event target handler] but runs [delay_fun]
-    first, and executes [handler] only when [delay_fun] is finished and
-    no other event occurred in the meantime.
+    [async_loop ~sw event target handler] but runs [delay_fun] first, and
+    executes [handler] only when [delay_fun] is finished and no other event
+    occurred in the meantime.
 
     This allows to limit the number of events caught.
 
@@ -151,10 +140,10 @@ val limited_loop :
   'a ->
   ('b -> cancel -> unit) ->
   cancel
-(** Same as func_limited_loop but take time instead of function
-    By default elapsed_time = 0.1s = 100ms **)
+(** Same as func_limited_loop but take time instead of function By default
+    elapsed_time = 0.1s = 100ms **)
 
-(**  {2 Predefined functions for some types of events} *)
+(** {2 Predefined functions for some types of events} *)
 
 val click :
   ?use_capture:bool ->
@@ -329,10 +318,9 @@ val mousewheel :
   ?passive:bool ->
   #Dom_html.eventTarget Js.t ->
   Dom_html.mouseEvent Js.t * (int * int)
-(** This function returns the event,
-    together with the numbers of ticks the mouse wheel moved.
-    Positive means down or right.
-    This interface is compatible with all (recent) browsers. *)
+(** This function returns the event, together with the numbers of ticks the
+    mouse wheel moved. Positive means down or right. This interface is
+    compatible with all (recent) browsers. *)
 
 val wheel :
   ?use_capture:bool ->
@@ -1197,18 +1185,17 @@ val transitioncancels :
   cancel
 
 val request_animation_frame : unit -> unit
-(** Returns when a repaint of the window by the browser starts.
-    (see JS method [window.requestAnimationFrame]) *)
+(** Returns when a repaint of the window by the browser starts. (see JS method
+    [window.requestAnimationFrame]) *)
 
 val onload : unit -> Dom_html.event Js.t
 (** Returns when the page is loaded *)
 
 val domContentLoaded : unit -> unit
-(** Returns when the HTML document has been parsed (event
-    [DOMContentLoaded]), without waiting for stylesheets, images, and
-    subframes to finish loading. Returns right away if the document
-    is no longer loading ([document.readyState] is ["interactive"] or
-    ["complete"]). *)
+(** Returns when the HTML document has been parsed (event [DOMContentLoaded]),
+    without waiting for stylesheets, images, and subframes to finish loading.
+    Returns right away if the document is no longer loading
+    ([document.readyState] is ["interactive"] or ["complete"]). *)
 
 val onunload : unit -> Dom_html.event Js.t
 val onbeforeunload : unit -> Dom_html.beforeUnloadEvent Js.t

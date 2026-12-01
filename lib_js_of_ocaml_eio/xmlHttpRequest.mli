@@ -38,16 +38,19 @@ type 'response generic_http_frame = {
 type http_frame = string generic_http_frame
 
 exception Wrong_headers of (int * (string -> string option))
-(** The exception raise by perform functions when the check_headers
-    parameter returned false. The parameter of the exception is a
-    function is like the [headers] function of [http_frame] *)
+(** The exception raise by perform functions when the check_headers parameter
+    returned false. The parameter of the exception is a function is like the
+    [headers] function of [http_frame] *)
 
 val perform_raw :
   ?headers:(string * string) list ->
   ?content_type:string ->
   ?get_args:(string * string) list ->
-  ?check_headers:((* [] *)
-                  int -> (string -> string option) -> bool) ->
+  ?check_headers:
+    ((* [] *)
+     int ->
+    (string -> string option) ->
+    bool) ->
   ?progress:(int -> int -> unit) ->
   ?upload_progress:(int -> int -> unit) ->
   ?contents:
@@ -62,16 +65,18 @@ val perform_raw :
   string ->
   'a generic_http_frame
 (** [perform_raw] is the same as {!perform_raw_url} except that an additional
-      response_type argument can be given to set the XMLHttpRequest
-      responseType, and hence return different types of data for GET
-      requests. *)
+    response_type argument can be given to set the XMLHttpRequest responseType,
+    and hence return different types of data for GET requests. *)
 
 val perform_raw_url :
   ?headers:(string * string) list ->
   ?content_type:string ->
   ?get_args:(string * string) list ->
-  ?check_headers:((* [] *)
-                  int -> (string -> string option) -> bool) ->
+  ?check_headers:
+    ((* [] *)
+     int ->
+    (string -> string option) ->
+    bool) ->
   ?progress:(int -> int -> unit) ->
   ?upload_progress:(int -> int -> unit) ->
   ?contents:
@@ -85,22 +90,25 @@ val perform_raw_url :
   string ->
   http_frame
 (** [perform_raw_url] makes an asynchronous request to the specified [url] with
-      specified options. The operation is cancellable and returns
-      an HTTP frame. By default, if [contents] is [None], a GET
-      request is used. If [contents] is [Some _], a POST
-      request is made. If [override_method] is set, the request method is forced,
-      regardless of [contents]. For example, with [override_method]
-      set to [`PUT] and [contents] set to [Some _] a PUT request including the form data
-      will be made. The [check_headers] argument is run as soon as the answer
-      code and headers are available. If it returns false, the request is canceled
-      and the function raises the [Wrong_headers] exception. *)
+    specified options. The operation is cancellable and returns an HTTP frame.
+    By default, if [contents] is [None], a GET request is used. If [contents] is
+    [Some _], a POST request is made. If [override_method] is set, the request
+    method is forced, regardless of [contents]. For example, with
+    [override_method] set to [`PUT] and [contents] set to [Some _] a PUT request
+    including the form data will be made. The [check_headers] argument is run as
+    soon as the answer code and headers are available. If it returns false, the
+    request is canceled and the function raises the [Wrong_headers] exception.
+*)
 
 val perform :
   ?headers:(string * string) list ->
   ?content_type:string ->
   ?get_args:(string * string) list ->
-  ?check_headers:((* [] *)
-                  int -> (string -> string option) -> bool) ->
+  ?check_headers:
+    ((* [] *)
+     int ->
+    (string -> string option) ->
+    bool) ->
   ?progress:(int -> int -> unit) ->
   ?upload_progress:(int -> int -> unit) ->
   ?contents:
@@ -113,8 +121,8 @@ val perform :
   ?with_credentials:bool ->
   Url.url ->
   http_frame
-(** [perform] is the same as {!perform_raw_url} except that the Url argument has type
-      [Url.url]. *)
+(** [perform] is the same as {!perform_raw_url} except that the Url argument has
+    type [Url.url]. *)
 
 val get : string -> http_frame
 (** [get url] makes an asynchronous request to the specified [url] *)

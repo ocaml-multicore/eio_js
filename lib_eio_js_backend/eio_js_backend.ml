@@ -106,8 +106,7 @@ type group = {
   mutable rung : bool;  (** Its doorbell was rung and has not fired yet. *)
   mutable queued : bool;  (** In [pending]. *)
   mutable seen : int;
-      (** Doorbells rung when it last gave way through a doorbell of its
-          own. *)
+      (** Doorbells rung when it last gave way through a doorbell of its own. *)
 }
 
 module Suspended = struct
@@ -204,10 +203,9 @@ end = struct
     end
 
   let doorbells_waiting g =
-    !outstanding > (if g.rung then 1 else 0) && !rings > g.seen
+    (!outstanding > if g.rung then 1 else 0) && !rings > g.seen
 
-  let others_waiting g =
-    (not (Queue.is_empty pending)) || doorbells_waiting g
+  let others_waiting g = (not (Queue.is_empty pending)) || doorbells_waiting g
 
   let rec enter g ~own =
     current := Some g;
@@ -222,10 +220,10 @@ end = struct
         let bt = Printexc.get_raw_backtrace () in
         let defer g' ~own =
           let has_work = not (Run_queue.is_empty g'.queue) in
-          if
-            (g'.live > 0 || has_work) && Option.is_none g'.doorbell && own
-            && not g'.rung
-          then (try g'.doorbell <- make_doorbell g' with _ -> ());
+          (if
+             (g'.live > 0 || has_work)
+             && Option.is_none g'.doorbell && own && not g'.rung
+           then try g'.doorbell <- make_doorbell g' with _ -> ());
           if has_work && not g'.rung then
             match g'.doorbell with
             | Some d when not g'.queued -> (
@@ -250,8 +248,8 @@ end = struct
 
   and next () =
     let g = Option.get !current in
-    if !steps > 0 && (not (Run_queue.is_empty g.queue)) && others_waiting g
-    then give_way g
+    if !steps > 0 && (not (Run_queue.is_empty g.queue)) && others_waiting g then
+      give_way g
     else
       match Run_queue.pop g.queue with
       | Some fn ->
@@ -351,7 +349,9 @@ end = struct
 
   (* Run [g] in the current context. *)
   and run_here g =
-    match !current with None -> enter g ~own:false | Some _ -> queue g ~own:false
+    match !current with
+    | None -> enter g ~own:false
+    | Some _ -> queue g ~own:false
 
   let activate g fn =
     Run_queue.push g.queue fn;
@@ -408,8 +408,11 @@ let start main =
             !uncaught_exception_handler ex bt;
             Scheduler.next ());
         effc =
-          (fun (type a) (e : a Effect.t) :
-               ((a, suspend) Effect.Deep.continuation -> suspend) option ->
+          (fun (type a)
+            (e : a Effect.t)
+            :
+            ((a, suspend) Effect.Deep.continuation -> suspend) option
+          ->
             match e with
             | Eio.Private.Effects.Suspend f ->
                 Some
@@ -417,7 +420,8 @@ let start main =
                     let k = { Suspended.k; fiber; group } in
                     f fiber (function
                       | Ok v ->
-                          Scheduler.wake group (fun () -> Suspended.continue k v)
+                          Scheduler.wake group (fun () ->
+                              Suspended.continue k v)
                       | Error ex ->
                           Scheduler.wake group (fun () ->
                               Suspended.discontinue k ex));
@@ -434,7 +438,8 @@ let start main =
                 Some
                   (fun k ->
                     let k = { Suspended.k; fiber; group } in
-                    Scheduler.push_head group (fun () -> Suspended.continue k ());
+                    Scheduler.push_head group (fun () ->
+                        Suspended.continue k ());
                     fork ~new_fiber f)
             | Eio.Private.Effects.Get_context ->
                 Some (fun k -> Effect.Deep.continue k fiber)
@@ -478,8 +483,7 @@ let await ~setup ~cancel =
       match !state with
       | `Cancelling (k, cancel_exn) ->
           state := `Done;
-          Scheduler.push k.group (fun () ->
-              Suspended.discontinue k cancel_exn)
+          Scheduler.push k.group (fun () -> Suspended.discontinue k cancel_exn)
       | `Pending _ | `Done -> reject exn)
   | id -> (
       match !state with

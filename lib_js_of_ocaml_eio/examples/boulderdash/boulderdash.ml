@@ -424,8 +424,7 @@ let start _ =
           if t -. t0 >= 1. then table##.style##.opacity := js "1"
           else (
             Eio_js.sleep 0.05;
-            table##.style##.opacity
-            := js (Printf.sprintf "%g" (t -. t0));
+            table##.style##.opacity := js (Printf.sprintf "%g" (t -. t0));
             fade ())
         in
         fade ();

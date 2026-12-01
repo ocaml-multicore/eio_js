@@ -10,7 +10,7 @@ module Subtle_crypto : sig
     Tarray.Buffer.t
   (** [encrypt s a k data] is [data]
       {{:https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/encrypt}
-      encrypted} with key [k] and algorithm [a]. *)
+       encrypted} with key [k] and algorithm [a]. *)
 
   val decrypt :
     Brr_webcrypto.Subtle_crypto.t ->
@@ -20,7 +20,7 @@ module Subtle_crypto : sig
     Tarray.Buffer.t
   (** [decrypt s a k data] is [data]
       {{:https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/decrypt}
-      decrypted} with key [k] and algorithm [a]. *)
+       decrypted} with key [k] and algorithm [a]. *)
 
   val digest :
     Brr_webcrypto.Subtle_crypto.t ->
@@ -29,7 +29,7 @@ module Subtle_crypto : sig
     Tarray.Buffer.t
   (** [digest s a data] is the
       {{:https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/digest}
-      digest} of [data] according to algorithm [a]. *)
+       digest} of [data] according to algorithm [a]. *)
 
   (** {1:sign Signatures} *)
 
@@ -41,7 +41,7 @@ module Subtle_crypto : sig
     Tarray.Buffer.t
   (** [sign s a k data] is the
       {{:https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/sign}
-      signature} of [data] with key [k] and algorithm [a]. *)
+       signature} of [data] with key [k] and algorithm [a]. *)
 
   val verify :
     Brr_webcrypto.Subtle_crypto.t ->
@@ -50,10 +50,10 @@ module Subtle_crypto : sig
     sig':('a, 'b) Tarray.t ->
     ('c, 'd) Tarray.t ->
     bool
-  (** [verify s a k ~sig' data] is [true] iff the signature of [data]
-      with key [k] and algorithm [a]
+  (** [verify s a k ~sig' data] is [true] iff the signature of [data] with key
+      [k] and algorithm [a]
       {{:https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/verify}
-      matches} [sig']. *)
+       matches} [sig']. *)
 
   (** {1:gen Key generation} *)
 
@@ -64,8 +64,9 @@ module Subtle_crypto : sig
     usages:Brr_webcrypto.Crypto_key.Usage.t list ->
     Brr_webcrypto.Crypto_algo.t
   (** [generate_key s a ~extractable ~usage] is a key
-      {{:https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/generateKey}generated} for algorithm [a] and usages [usages]. {b Warning}
-      if the algorithm generates a key pair use {!generate_key_pair}. *)
+      {{:https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/generateKey}generated}
+      for algorithm [a] and usages [usages]. {b Warning} if the algorithm
+      generates a key pair use {!generate_key_pair}. *)
 
   val generate_key_pair :
     Brr_webcrypto.Subtle_crypto.t ->
@@ -74,8 +75,9 @@ module Subtle_crypto : sig
     usages:Brr_webcrypto.Crypto_key.Usage.t list ->
     Brr_webcrypto.Crypto_key.pair
   (** [generate_key_pair s a ~extractable ~usage] is a key
-      {{:https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/generateKey}generated} of type and parameters [a] and usages [usages]. {b Warning} if
-      the algorithm generates a single key use {!generate_key}. *)
+      {{:https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/generateKey}generated}
+      of type and parameters [a] and usages [usages]. {b Warning} if the
+      algorithm generates a single key use {!generate_key}. *)
 
   (** {1:derive Key derivation} *)
 
@@ -86,7 +88,8 @@ module Subtle_crypto : sig
     int ->
     Tarray.Buffer.t
   (** [derive_bits s a k l] are [l] bits
-      {{:https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/deriveBits}derived} from [k] with algorithm [a]. *)
+      {{:https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/deriveBits}derived}
+      from [k] with algorithm [a]. *)
 
   val derive_key :
     Brr_webcrypto.Subtle_crypto.t ->
@@ -96,9 +99,10 @@ module Subtle_crypto : sig
     extractable:bool ->
     usages:Brr_webcrypto.Crypto_key.Usage.t list ->
     Brr_webcrypto.Crypto_algo.t
-  (** [derive_key s a k ~derived_type ~extractable ~usages] is a key
-      of type and parameters [~derived] and usages [usages]
-      {{:https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/deriveKey}derived} from key [k] of type and parameters [a]. *)
+  (** [derive_key s a k ~derived_type ~extractable ~usages] is a key of type and
+      parameters [~derived] and usages [usages]
+      {{:https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/deriveKey}derived}
+      from key [k] of type and parameters [a]. *)
 
   (** {1:codec Key encoding and decoding} *)
 
@@ -108,7 +112,8 @@ module Subtle_crypto : sig
     Brr_webcrypto.Crypto_algo.t ->
     [ `Buffer of Tarray.Buffer.t | `Json_web_key of Json.t ]
   (** [export_key s f k] is the key [k]
-      {{:https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/exportKey}exported} in format [f]. [`Json_web_key] is only returned if
+      {{:https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/exportKey}exported}
+      in format [f]. [`Json_web_key] is only returned if
       [Brr_webcrypto.Crypto_key.Format.jwk] is specified. *)
 
   val import_key :
@@ -120,7 +125,8 @@ module Subtle_crypto : sig
     usages:Brr_webcrypto.Crypto_key.Usage.t list ->
     Brr_webcrypto.Crypto_algo.t
   (** [import_key s f k a ~extractable ~usages] is the key [k]
-      {{:https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/importKey}imported} from format [f] and type [a] used for [usages]. *)
+      {{:https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/importKey}imported}
+      from format [f] and type [a] used for [usages]. *)
 
   val wrap_key :
     Brr_webcrypto.Subtle_crypto.t ->
@@ -129,8 +135,9 @@ module Subtle_crypto : sig
     wrap_key:Brr_webcrypto.Crypto_algo.t ->
     wrapper:Brr_webcrypto.Crypto_algo.t ->
     Tarray.Buffer.t
-  (** [wrap_key s f k ~wrap_key ~wrapper] is like {!export_key}
-      but {{:https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/wrapKey}encrypts} the result with [wrap_key] ad algorithm [wrapper]. *)
+  (** [wrap_key s f k ~wrap_key ~wrapper] is like {!export_key} but
+      {{:https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/wrapKey}encrypts}
+      the result with [wrap_key] ad algorithm [wrapper]. *)
 
   val unwrap_key :
     Brr_webcrypto.Subtle_crypto.t ->
@@ -142,7 +149,8 @@ module Subtle_crypto : sig
     extractable:bool ->
     usages:Brr_webcrypto.Crypto_key.Usage.t list ->
     Brr_webcrypto.Crypto_algo.t
-  (** [unwrap_key s f b ~wrap_key ~wrapper ~unwrapped ~extractable ~usages]
-      is like {!import_key} but {{:https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/unwrapKey}unwraps} the wrapper of [b] made wtih [wrap_key]
-      and algorithm [wrapped]. *)
+  (** [unwrap_key s f b ~wrap_key ~wrapper ~unwrapped ~extractable ~usages] is
+      like {!import_key} but
+      {{:https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/unwrapKey}unwraps}
+      the wrapper of [b] made wtih [wrap_key] and algorithm [wrapped]. *)
 end
