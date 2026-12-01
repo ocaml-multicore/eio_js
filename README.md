@@ -2,7 +2,7 @@
 
 The following packages are provided:
 - `js_of_ocaml-eio`, an Eio counterpart to package `js_of_ocaml-lwt`;
-- `eio_brr`, a package providing Eio variants of Brr functions (which returns directly instead of returning a future);
+- `eio_brr`, a package providing Eio variants of Brr functions (which return directly instead of returning a future);
 - `eio_js_backend`, a common Eio JavaScript backend.
 
 You can use `Eio_brr.start` or `Js_of_ocaml_eio.Eio_js.start` to execute a function asynchronously in a context where Eio operations can be performed.
