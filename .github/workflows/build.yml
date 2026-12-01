@@ -82,3 +82,46 @@ jobs:
 
       # Uses the version of ocamlformat given in .ocamlformat
       - uses: ocaml/setup-ocaml/lint-fmt@v3
+
+  # Build and test with the oldest versions of the dependencies allowed by
+  # the opam files
+  lower-bounds:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout tree
+        uses: actions/checkout@v7
+
+      - name: Set-up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - name: Set-up OCaml
+        uses: ocaml/setup-ocaml@v3
+        with:
+          ocaml-compiler: "5.4"
+
+      - name: Set-up Binaryen
+        uses: Aandreba/setup-binaryen@v1.0.0
+        with:
+          token: ${{ github.token }}
+
+      - name: Install the oldest allowed versions of the dependencies
+        run: opam install . --deps-only --with-test
+        env:
+          OPAMCRITERIA: "+removed,+count[version-lag,solution]"
+
+      # The version of wasm_of_ocaml must match the one of js_of_ocaml
+      - run: >-
+          opam install
+          "wasm_of_ocaml-compiler.$(opam show -f installed-version js_of_ocaml-compiler)"
+
+      - run: opam list
+
+      - run: opam exec -- dune build @all
+
+      - run: opam exec -- dune runtest
+
+      - run: opam exec -- dune build @browser_tests/runtest-browser
