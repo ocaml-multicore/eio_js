@@ -9,7 +9,7 @@ You can use `Eio_brr.start` or `Js_of_ocaml_eio.Eio_js.start` to execute a funct
 
 Programs must be compiled with support for effect handlers:
 - with `js_of_ocaml`, pass `--effects=cps` or `--effects=double-translation`;
-- with `wasm_of_ocaml`, pass `--effects=cps` (or `--effects=double-translation`, with versions that support it). The default, `--effects=jspi`, is not supported: JSPI cannot resume a fiber from a JavaScript callback.
+- with `wasm_of_ocaml`, pass `--effects=cps`. The default, `--effects=jspi`, is not supported: JSPI cannot resume a fiber from a JavaScript callback.
 
 For instance, with dune (the `wasm` mode needs `(lang dune 3.17)`):
 ```dune

@@ -47,24 +47,3 @@
     wasm_cps.out
     (run node wasm_cps.js))
    (diff test_brr.expected wasm_cps.out))))
-
-; Released versions of wasm_of_ocaml (up to 6.5) do not support
-; [--effects=double-translation]: the test is skipped (by producing the
-; expected output) unless the option is listed in the help.
-
-(rule
- (alias runtest)
- (package eio_brr)
- (enabled_if
-  (and
-   %{bin-available:node}
-   %{bin-available:wasm_of_ocaml}
-   (<> %{os_type} Win32)))
- (deps test_brr.bc test_brr.expected)
- (action
-  (progn
-   (with-stdout-to
-    wasm_double_translation.out
-    (system
-     "if wasm_of_ocaml --help=plain | grep -q double-translation; then wasm_of_ocaml --effects=double-translation test_brr.bc -o wasm_double_translation.js && node wasm_double_translation.js; else cat test_brr.expected; fi"))
-   (diff test_brr.expected wasm_double_translation.out))))
