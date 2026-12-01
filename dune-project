@@ -19,7 +19,7 @@
  (description "This package provides Eio variants of Brr functions, which returns directly instead of returning a future.")
  (depends
   (eio_js_backend (= :version))
-  (brr (>= 0.0.8))
+  (brr (>= 0.0.9))
   (js_of_ocaml-compiler (and (>= 6.4.0) :with-test))))
 (package
  (name js_of_ocaml-eio)
