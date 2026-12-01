@@ -44,8 +44,13 @@ module G = struct
       ~setup:(fun ~resolve ~reject:_ -> Brr.G.set_timeout ~ms resolve)
       ~cancel:Brr.G.stop_timer
 
+  (* [Brr.G.request_animation_frame] passes the timestamp to its callback
+     without converting it to a float, which fails under Wasm. *)
   let request_animation_frame () =
     Eio_js_backend.await
-      ~setup:(fun ~resolve ~reject:_ -> Brr.G.request_animation_frame resolve)
-      ~cancel:Brr.G.cancel_animation_frame
+      ~setup:(fun ~resolve ~reject:_ ->
+        Jv.call Jv.global "requestAnimationFrame"
+          [| Jv.callback ~arity:1 (fun t -> resolve (Jv.to_float t)) |])
+      ~cancel:(fun id ->
+        ignore (Jv.call Jv.global "cancelAnimationFrame" [| id |]))
 end
