@@ -284,9 +284,10 @@ let main () =
          is reported on stderr, and the other fibers keep running. *)
       let process = Js.Unsafe.global##.process in
       Js.Unsafe.global##.process := Js.undefined;
-      (match Eio_js.start (fun () -> failwith "boom") with
-      | () -> print "start returned"
-      | exception ex -> print "start raised: %s" (Printexc.to_string ex));
+      (* Called from a fiber, [start] only queues the new group: the
+         exception is raised once the current fiber is suspended. *)
+      Eio_js.start (fun () -> failwith "boom");
+      print "start returned";
       Eio_js.sleep 0.01;
       Js.Unsafe.global##.process := process;
       print "still running")

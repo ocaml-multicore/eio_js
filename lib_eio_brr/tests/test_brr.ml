@@ -177,9 +177,10 @@ let main () =
          is reported on stderr, and the other fibers keep running. *)
       let process = Jv.get Jv.global "process" in
       Jv.set Jv.global "process" Jv.undefined;
-      (match Eio_brr.start (fun () -> failwith "boom") with
-      | () -> print "start returned"
-      | exception ex -> print "start raised: %s" (Printexc.to_string ex));
+      (* Called from a fiber, [start] only queues the new group: the
+         exception is raised once the current fiber is suspended. *)
+      Eio_brr.start (fun () -> failwith "boom");
+      print "start returned";
       Eio_brr.G.set_timeout ~ms:10;
       Jv.set Jv.global "process" process;
       print "still running")

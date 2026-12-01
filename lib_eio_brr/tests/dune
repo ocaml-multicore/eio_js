@@ -1,5 +1,16 @@
-(executable
- (name test_brr)
+; The tests are compiled to JavaScript (with [--effects=cps] and
+; [--effects=double-translation]) and to Wasm (with [--effects=cps]),
+; and run with node. With wasm_of_ocaml, [--effects=jspi] (the default)
+; is not supported: JSPI cannot resume a fiber from a JavaScript
+; callback; [--effects=double-translation] is not supported by released
+; versions (up to 6.5).
+; The programs are compiled and run within the [runtest] rules, so
+; that a plain [dune build] does not require node. This also avoids
+; declaring the directory of assets produced by wasm_of_ocaml.
+; The rules are skipped when node (or wasm_of_ocaml) is not installed.
+
+(executables
+ (names test_brr test_exit)
  (modes byte)
  (libraries eio_brr))
 
@@ -13,8 +24,11 @@
    (run js_of_ocaml --effects=cps test_brr.bc -o js_cps.js)
    (with-stdout-to
     js_cps.out
-    (run node js_cps.js))
-   (diff test_brr.expected js_cps.out))))
+    (with-stderr-to
+     js_cps.err
+     (run node js_cps.js)))
+   (diff test_brr.expected js_cps.out)
+   (diff test_brr.stderr.expected js_cps.err))))
 
 (rule
  (alias runtest)
@@ -31,8 +45,11 @@
     js_double_translation.js)
    (with-stdout-to
     js_double_translation.out
-    (run node js_double_translation.js))
-   (diff test_brr.expected js_double_translation.out))))
+    (with-stderr-to
+     js_double_translation.err
+     (run node js_double_translation.js)))
+   (diff test_brr.expected js_double_translation.out)
+   (diff test_brr.stderr.expected js_double_translation.err))))
 
 (rule
  (alias runtest)
@@ -45,5 +62,45 @@
    (run wasm_of_ocaml --effects=cps test_brr.bc -o wasm_cps.js)
    (with-stdout-to
     wasm_cps.out
-    (run node wasm_cps.js))
-   (diff test_brr.expected wasm_cps.out))))
+    (with-stderr-to
+     wasm_cps.err
+     (run node wasm_cps.js)))
+   (diff test_brr.expected wasm_cps.out)
+   (diff test_brr.stderr.expected wasm_cps.err))))
+
+; Without a handler set by the program, an uncaught exception exits
+; with status 2 under node.
+
+(rule
+ (alias runtest)
+ (package eio_brr)
+ (enabled_if %{bin-available:node})
+ (deps test_exit.bc)
+ (action
+  (progn
+   (run js_of_ocaml --effects=cps test_exit.bc -o exit_js_cps.js)
+   (with-accepted-exit-codes
+    2
+    (with-stderr-to
+     exit_js_cps.err
+     (run node exit_js_cps.js)))
+   (diff test_exit.stderr.expected exit_js_cps.err))))
+
+; Without a handler set by the program, an uncaught exception exits
+; with status 2 under node.
+
+(rule
+ (alias runtest)
+ (package eio_brr)
+ (enabled_if
+  (and %{bin-available:node} %{bin-available:wasm_of_ocaml}))
+ (deps test_exit.bc)
+ (action
+  (progn
+   (run wasm_of_ocaml --effects=cps test_exit.bc -o exit_wasm_cps.js)
+   (with-accepted-exit-codes
+    2
+    (with-stderr-to
+     exit_wasm_cps.err
+     (run node exit_wasm_cps.js)))
+   (diff test_exit.stderr.expected exit_wasm_cps.err))))
