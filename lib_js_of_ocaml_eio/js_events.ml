@@ -575,12 +575,15 @@ let onload () = make_event Dom_html.Event.load Dom_html.window
 let domContentLoaded () =
   let doc = Dom_html.window##.document in
   let ready_state () = Js.to_string doc##.readyState in
-  (* The document is parsed once it is no longer "loading". *)
+  (* The document is parsed once it is no longer "loading". Unlike
+     Lwt_js_events, which only returns right away when the document is
+     "complete", return right away when it is "interactive" as well. *)
   if ready_state () = "loading" then
-    (* As in Lwt_js_events, also wait for the document to be "complete"
-       and for the [load] event of the window, just in case. The
-       document becomes "interactive" before deferred scripts are run
-       and [DOMContentLoaded] is fired, so this is not waited for. *)
+    (* As in Lwt_js_events, besides [DOMContentLoaded], also wait for the
+       document to be "complete" and for the [load] event of the window,
+       just in case. The document becomes "interactive" before deferred
+       scripts are run and [DOMContentLoaded] is fired, so this is not
+       waited for. *)
     Eio.Fiber.any
       [
         (fun () ->

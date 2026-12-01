@@ -76,8 +76,10 @@ val seq_loop :
 
     For example, the [clicks] function below is defined by:
 
-    [let clicks ~sw ?cancel_handler ?use_capture ?passive t = seq_loop ~sw click
-     ?cancel_handler ?use_capture ?passive t]
+    {[
+    let clicks ~sw ?cancel_handler ?use_capture ?passive t =
+      seq_loop ~sw click ?cancel_handler ?use_capture ?passive t
+    ]}
 
     The loop can be cancelled by calling the returned [cancel] function. The
     loop and the handlers run in fibers attached to [sw]: thus, [Eio.Switch.run]
